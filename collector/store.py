@@ -15,6 +15,7 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 # 只有登记在这里的迁移才会被执行，文件放错目录不会误跑。
 MIGRATIONS = [
     (2, "002_forecast.sql"),
+    (3, "003_alert.sql"),
 ]
 
 
@@ -282,3 +283,61 @@ def db_size_mb() -> float:
         return round(config.DB_PATH.stat().st_size / 1024 / 1024, 2)
     except FileNotFoundError:
         return 0.0
+
+
+# ---------------------------------------------------------------- 推送日志
+def save_alert(conn, *, kind: str, rule: str, level: str, channel: str,
+               ok: bool, detail: str | None = None,
+               item_id: int | None = None, ts: str | None = None) -> None:
+    conn.execute(
+        """INSERT INTO alert_log (ts, kind, item_id, rule, level, channel, ok, detail)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (ts or utc_now(), kind, item_id, rule, level, channel, 1 if ok else 0,
+         (detail or "")[:400]),
+    )
+
+
+def alerted_recently(conn, item_id, rule: str, since: str) -> bool:
+    """这条信号在 since 之后是否已经推送成功过。
+
+    只认 ok=1：推送失败的不算「已通知」，下一轮必须再试。
+    否则一次网络抖动就会让某个信号永久消失。
+    """
+    # item_id 可能为空（如「数据源全挂」这类全局信号，不挂在某个标的上）。
+    # SQL 里 NULL = NULL 永远不成立，直接比较会漏掉这类记录，导致同一件事每小时推一次。
+    row = conn.execute(
+        """SELECT 1 FROM alert_log
+           WHERE COALESCE(item_id, -1) = COALESCE(?, -1)
+             AND rule = ? AND ok = 1 AND ts >= ? LIMIT 1""",
+        (item_id, rule, since),
+    ).fetchone()
+    return row is not None
+
+
+def last_alert(conn, ok: bool | None = None):
+    sql = "SELECT * FROM alert_log"
+    args: list = []
+    if ok is not None:
+        sql += " WHERE ok = ?"
+        args.append(1 if ok else 0)
+    return conn.execute(sql + " ORDER BY ts DESC LIMIT 1", args).fetchone()
+
+
+def alerts_between(conn, start: str, end: str, kind: str | None = None):
+    sql = "SELECT * FROM alert_log WHERE ts >= ? AND ts <= ?"
+    args: list = [start, end]
+    if kind:
+        sql += " AND kind = ?"
+        args.append(kind)
+    return conn.execute(sql + " ORDER BY ts", args).fetchall()
+
+
+def last_ok_fetch(conn):
+    """最后一次有成功请求的采集时间。页面新鲜度就靠它。"""
+    row = conn.execute(
+        "SELECT MAX(ts) t FROM source_health WHERE ok_cnt > 0"
+    ).fetchone()
+    if row and row["t"]:
+        return row["t"]
+    row = conn.execute("SELECT MAX(ts) t FROM price_snapshots").fetchone()
+    return row["t"] if row else None

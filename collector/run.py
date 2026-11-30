@@ -112,8 +112,10 @@ def cmd_fetch(args):
 
     # 全挂 → 推一条"采集器故障"，否则数据断了你可能一周后才发现
     if total_ok == 0 and total_fail > 0:
-        notify.send([Signal("source_down", "strong",
-                            f"全部数据源采集失败（{total_fail} 次），请检查 Cookie/网络")])
+        with store.connect() as conn:
+            notify.send([Signal("source_down", "strong",
+                                f"全部数据源采集失败（{total_fail} 次），请检查 Cookie/网络")],
+                        conn=conn)
 
     return analyze_and_report()
 
@@ -162,7 +164,15 @@ def analyze_and_report(with_labels: bool = True):
 
         path = report.write(conn)
 
-    result = notify.send(fresh, b)
+        # 推送要带上「今日相对最便宜」前三：只看信号不看价格位置，
+        # 等于知道「刚才有人跑」，不知道「现在该看哪个」。
+        try:
+            top3 = cross_section.rank_any(conn, src=config.LABEL_SRC,
+                                          platform=config.LABEL_PLATFORM)["rows"][:3]
+        except Exception:                                # noqa: BLE001
+            top3 = []
+        result = notify.send(fresh, b, conn=conn, top=top3)
+
     print(f"[analyze] 新信号 {len(fresh)} 条，推送: {result}")
     print(f"[report] {path}")
     return 0
@@ -268,19 +278,48 @@ def cmd_selftest(args):
     with store.connect() as conn:
         rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
                                     platform=config.LABEL_PLATFORM)
+        schema_version = max(store.applied_versions(conn))
+        has_alert_log = conn.execute(
+            "SELECT COUNT(*) c FROM sqlite_master WHERE type='table' AND name='alert_log'"
+        ).fetchone()["c"] == 1
     has_rank = "今日横截面" in html and "rk-score" in html and rk["pool"] > 0
+
+    # 手机端：窄屏卡片化靠 data-label + media query，缺一个就退化成横滑表格。
+    # manifest + 图标决定能不能「加到主屏」，这是从「能看」到「天天看」的差别。
+    mobile = {
+        "data-label": html.count('data-label="') >= 20,
+        "media query": "@media (max-width:680px)" in html,
+        "viewport": "width=device-width" in html,
+        "manifest": 'rel="manifest"' in html,
+        "apple-touch-icon": 'rel="apple-touch-icon"' in html,
+        "manifest 文件": (config.DOCS_DIR / "manifest.json").exists(),
+        "图标 180": (config.DOCS_DIR / "icon-180.png").exists(),
+        "图标 512": (config.DOCS_DIR / "icon-512.png").exists(),
+        "一眼结论": 'class="lead"' in html,
+    }
+    mobile_bad = [k for k, v in mobile.items() if not v]
 
     expect = {"drop_24h", "squeeze", "zscore", "position_stop", "lock_expiring",
               "arb_spread"}
     missing = expect - fired
     print(f"[assert] 信号 {sig_n} 条，命中规则: {sorted(fired)}")
     print(f"[assert] 看板生成: {'OK' if has_html else 'FAIL'}")
+    print(f"[assert] 手机端: {'OK' if not mobile_bad else 'FAIL ' + str(mobile_bad)}"
+          f"（{len(mobile) - len(mobile_bad)}/{len(mobile)} 项）")
+    print(f"[assert] 推送日志表: {'OK' if has_alert_log else 'FAIL'}"
+          f"（数据库 schema v{schema_version}）")
     print(f"[assert] 横截面排序: {'OK' if has_rank else 'FAIL'}"
           f"（池 {rk['pool']} 个，第 1 名 "
           f"{rk['rows'][0]['name'] if rk['rows'] else '—'}）")
     print(f"[assert] 标签 {lab_n} 条（超额收益完整 {excess_ok} 条）")
     if missing:
         print(f"[assert] ✗ 未触发: {sorted(missing)}")
+        return 2
+    if mobile_bad:
+        print(f"[assert] ✗ 手机端缺项: {mobile_bad}")
+        return 2
+    if not has_alert_log:
+        print("[assert] ✗ alert_log 表缺失，迁移 v3 没跑起来")
         return 2
     if not has_rank:
         print("[assert] ✗ 横截面排序缺失，检查 cross_section.rank 与看板段落")
@@ -297,6 +336,43 @@ def cmd_selftest(args):
 def cmd_report(_args):
     with store.connect() as conn:
         print(f"[report] {report.write(conn)}")
+    return 0
+
+
+# ---------------------------------------------------------------- 推送自检
+def cmd_alert_test(_args):
+    """给每个已配置的渠道发一条测试消息。
+
+    配完必须能一条命令确认「到底通不通」。等真出事那天才发现 token 早就过期，
+    是最常见也最没必要的失败方式。
+    """
+    from . import channels
+    chans = channels.configured()
+    if not chans:
+        print("[alert] 未配置任何推送渠道。下面任选其一填进 GitHub Secrets：")
+        print("  SERVERCHAN_KEY   Server酱（微信，最省事）https://sct.ftqq.com")
+        print("  PUSHPLUS_TOKEN   PushPlus（微信）https://www.pushplus.plus")
+        print("  BARK_URL         Bark（iPhone）形如 https://api.day.app/你的key")
+        print("  SMTP_HOST/USER/PASS/TO  邮件（通用兜底，QQ/163 用授权码）")
+        print("  FEISHU_WEBHOOK   飞书群机器人")
+        print("  TG_BOT_TOKEN + TG_CHAT_ID   Telegram")
+        return 2
+
+    print(f"[alert] 已配置渠道：{'、'.join(c['label'] for c in chans)}")
+    if config.DRY_RUN:
+        print("[alert] DRY_RUN=1，只校验配置不实际发送（去掉 DRY_RUN 再跑一次才算真测）")
+        for ch in chans:
+            print(f"  {ch['label']}: 配置完整")
+        return 0
+
+    ok, lines = notify.test()
+    for line in lines:
+        print(f"  {line}")
+    if not ok:
+        print("[alert] ✗ 有渠道发送失败。逐条看上面的返回，"
+              "常见原因：key 过期、IP 白名单、微信未关注服务号。")
+        return 2
+    print("[alert] ✓ 测试消息已发出。现在去看手机，收到了才算通。")
     return 0
 
 
@@ -446,6 +522,8 @@ def main(argv=None):
                    help="导特征面板 + 跑数据质量闸门（落盘 data/dataset_*.csv）")
     p.add_argument("--rank", action="store_true",
                    help="当日横截面排序：池子里谁相对最便宜")
+    p.add_argument("--alert-test", action="store_true",
+                   help="给已配置的推送渠道各发一条测试消息")
     p.add_argument("--top", type=int, default=5, help="--rank 详细展示前 N 个")
     p.add_argument("--sources", default="steam,buff", help="逗号分隔，默认 steam,buff")
     p.add_argument("--limit", type=int, default=0, help="只取前 N 个标的（调试用）")
@@ -467,6 +545,8 @@ def main(argv=None):
         return cmd_selftest(args)
     if args.report_only:
         return cmd_report(args)
+    if args.alert_test:
+        return cmd_alert_test(args)
     if args.dataset:
         return cmd_dataset(args)
     if args.rank:

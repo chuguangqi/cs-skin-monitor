@@ -11,6 +11,9 @@ class Signal:
     level: str          # strong / notice / watch
     message: str
     payload: dict = field(default_factory=dict)
+    # 推送去重要用：同一标的同一规则 18 小时内只推一次。
+    # 不带 item_id 的话，只能按消息文本去重，价格一变就去重失效。
+    item_id: int | None = None
 
 
 def _pct(x):
@@ -29,7 +32,7 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
     if st["chg_24h"] is not None and st["chg_24h"] <= -config.TH_P24H_DROP:
         out.append(Signal(
             "drop_24h", "strong",
-            f"{name} 24 小时跌 {st['chg_24h']:.1f}%，现价 ¥{st['last']:.2f}",
+            f"{name} 24 小时跌 {abs(st['chg_24h']):.1f}%，现价 ¥{st['last']:.2f}",
             {"chg_24h": round(st["chg_24h"], 2), "price": st["last"]},
         ))
 
@@ -84,6 +87,7 @@ def apply(conn, item, st, pos=None) -> list[Signal]:
     fresh = []
     signals = evaluate(conn, item, st, pos) + cross_signals(conn, item)
     for sig in signals:
+        sig.item_id = item["id"]
         last_ts = store.last_signal_ts(conn, item["id"], sig.rule)
         if last_ts:
             age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(last_ts)).total_seconds() / 3600

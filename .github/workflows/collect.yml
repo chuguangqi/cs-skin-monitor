@@ -41,10 +41,27 @@ jobs:
         env:
           TZ: Asia/Shanghai
           BUFF_COOKIE: ${{ secrets.BUFF_COOKIE }}
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          # ---- 推送渠道：配哪条走哪条，可同时配多条互为备份 ----
+          # 没配任何一条时不会静默失败，日志里会打 DRY RUN 全文
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           BARK_URL: ${{ secrets.BARK_URL }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+          # 推送消息末尾带这个地址，手机上点通知直接跳到看板。
+          # 默认按 GitHub Pages 规则拼；换了自定义域名就在仓库
+          # Settings → Variables 里加一个 PAGE_URL 覆盖它。
+          PAGE_URL: ${{ vars.PAGE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          # 分级推送：strong 立刻发，其余攒到 09:00 日报
+          ALERT_DIGEST_HOUR: "9"
+          QUIET_FROM: "23"
+          QUIET_TO: "8"
           # Steam 是全链路最贵的一环（20 次/分、1000 次/天），只采核心标的；
           # 其余标的的价格由 BUFF 提供，两平台价差仍能算。
           STEAM_LIMIT: "15"

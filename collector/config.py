@@ -42,12 +42,44 @@ LABEL_PLATFORM = os.getenv("LABEL_PLATFORM", "buff")              # 按哪个平
 BUCKET_SHRINK_K = float(os.getenv("BUCKET_SHRINK_K", "20"))       # 贝叶斯收缩强度
 BUCKET_MIN_N = int(os.getenv("BUCKET_MIN_N", "15"))               # 样本少于此不出信号
 
-# 通知渠道，任选其一填
+# ---------------------------------------------------------------- 通知渠道
+# 手机端收预警的几条路，填哪条就走哪条，可以同时填多条（互为备份）。
+# 国内手机最省事的是 Server酱 / PushPlus（微信直达），邮件是通用兜底。
 FEISHU_WEBHOOK = (os.getenv("FEISHU_WEBHOOK") or "").strip()
 BARK_URL = (os.getenv("BARK_URL") or "").strip()
 TG_BOT_TOKEN = (os.getenv("TG_BOT_TOKEN") or "").strip()
 TG_CHAT_ID = (os.getenv("TG_CHAT_ID") or "").strip()
+SERVERCHAN_KEY = (os.getenv("SERVERCHAN_KEY") or "").strip()
+PUSHPLUS_TOKEN = (os.getenv("PUSHPLUS_TOKEN") or "").strip()
+
+SMTP_HOST = (os.getenv("SMTP_HOST") or "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT") or "465")
+SMTP_USER = (os.getenv("SMTP_USER") or "").strip()
+SMTP_PASS = (os.getenv("SMTP_PASS") or "").strip()   # QQ/163 是「授权码」，不是登录密码
+SMTP_TO = (os.getenv("SMTP_TO") or "").strip() or SMTP_USER
+SMTP_SSL = (os.getenv("SMTP_SSL") or "1").lower() not in ("0", "false", "no")
+
 DRY_RUN = (os.getenv("DRY_RUN") or "").lower() in ("1", "true", "yes")
+
+# ---------------------------------------------------------------- 推送策略
+# 分级推送：strong 立刻发，其余攒到日报。这是「不把用户逼到关通知」的关键——
+# 每小时推一条「某标的偏离均线 2.6 个标准差」，第三天就会被静音，然后真信号也收不到。
+ALERT_DIGEST_HOUR = int(os.getenv("ALERT_DIGEST_HOUR", "9"))    # 日报时点（本地时区整点）
+QUIET_FROM = int(os.getenv("QUIET_FROM", "23"))                 # 静默时段起点（含）
+QUIET_TO = int(os.getenv("QUIET_TO", "8"))                       # 静默时段终点（不含）
+QUIET_BLOCK_STRONG = (os.getenv("QUIET_BLOCK_STRONG") or "0").lower() in ("1", "true", "yes")
+ALERT_DEDUPE_H = float(os.getenv("ALERT_DEDUPE_H", "18"))       # 同一标的同一规则 N 小时内不重推
+ALERT_MAX_LINES = int(os.getenv("ALERT_MAX_LINES", "12"))       # 单条消息最多几条信号
+ALERT_MAX_CHARS = int(os.getenv("ALERT_MAX_CHARS", "1500"))     # 单条消息字数上限（留出手机通知摘要的余量）
+ALERT_DIGEST_LOOKBACK_H = float(os.getenv("ALERT_DIGEST_LOOKBACK_H", "24"))
+
+# 页面新鲜度：超过这个小时数没成功采集，看板顶部横幅转红。
+# 没有这条，「没消息」和「没情况」看起来一模一样。
+STALE_HOURS = float(os.getenv("STALE_HOURS", "3"))
+
+# 看板地址（GitHub Pages）。推送消息末尾会带上它——手机上点通知直接跳过来，
+# 不用再去翻书签。留空就不带。
+PAGE_URL = (os.getenv("PAGE_URL") or "").strip()
 
 # 预警阈值（单位：百分比数值，如 8 表示 8%）
 TH_P24H_DROP = float(os.getenv("TH_P24H_DROP", "8"))

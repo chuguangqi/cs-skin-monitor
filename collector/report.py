@@ -1,8 +1,17 @@
-"""生成单文件静态看板（docs/index.html），不依赖任何前端框架或 CDN。"""
+"""生成单文件静态看板（docs/index.html），不依赖任何前端框架或 CDN。
+
+排版顺序是给手机定的：结论 → 需要立刻知道的信号 → 详情表。
+桌面端宽屏一眼能看六列，手机上不行——七列的表在 390px 宽度里
+只能显示前两列，剩下的要靠横滑，而横滑这件事在手机上是不会发生的。
+所以窄屏把每行改成一张卡，字段名用 data-label 顶在左边，
+同时把表格里的第一列（标的）提成卡片标题。
+"""
 import html
 from datetime import datetime, timezone
 
-from . import compare, config, cross_section, fees, indicators, store
+from . import compare, config, cross_section, fees, icons, indicators, store
+
+LEVEL_CN = {"strong": "强", "notice": "提示", "watch": "观察"}
 
 
 def _spark(prices, w=110, h=28):
@@ -17,7 +26,8 @@ def _spark(prices, w=110, h=28):
     )
     up = prices[-1] >= prices[0]
     color = "#d9480f" if up else "#2f9e44"   # 中式配色：涨红跌绿
-    return (f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+    return (f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
+            f'preserveAspectRatio="none" aria-label="60 日走势">'
             f'<polyline points="{pts}" fill="none" stroke="{color}" '
             f'stroke-width="1.6" stroke-linejoin="round"/></svg>')
 
@@ -34,12 +44,31 @@ def _fmt(x, suffix="%"):
     return f"{x:+.1f}{suffix}"
 
 
-LEVEL_CN = {"strong": "强", "notice": "提示", "watch": "观察"}
+def _esc(x) -> str:
+    return html.escape("" if x is None else str(x))
+
+
+def _td(label: str, value: str, cls: str = "") -> str:
+    """带字段名的单元格。窄屏下 label 会显示在数值左边。"""
+    c = f' class="{cls}"' if cls else ""
+    return f'<td{c} data-label="{_esc(label)}">{value}</td>'
+
+
+def _age(hours: float | None) -> str:
+    if hours is None:
+        return "未知"
+    if hours < 1 / 60:
+        return "刚刚"
+    if hours < 1:
+        return f"{hours * 60:.0f} 分钟前"
+    if hours < 48:
+        return f"{hours:.1f} 小时前"
+    return f"{hours / 24:.1f} 天前"
 
 
 def _sig_row(s) -> str:
     level = s["level"] if s["level"] in LEVEL_CN else "watch"
-    when = s["ts"][:16].replace("T", " ")
+    when = s["ts"][5:16].replace("T", " ")
     return (f"<li><span class='lv {level}'>{LEVEL_CN[level]}</span>"
             f"<span class='stime'>{when}</span>"
             f"{html.escape(s['message'])}</li>")
@@ -66,23 +95,23 @@ def _arb_table(rows, limit: int = 10) -> str:
         swap_cls = "arb-ok" if (swap and swap["is_deal"]) else "muted"
         trs.append(f"""
         <tr class="{('arb-yes' if cls == 'yes' else '')}">
-          <td class="name">{html.escape(r['name'])}
+          <td class="name" data-label="">{html.escape(r['name'])}
             <span class="sub">{html.escape(r['category'] or '')} · {'/'.join(r['platforms'])}</span></td>
-          <td class="route">{html.escape(fees.label(r['buy_src']))} ¥{r['buy_price']:,.2f}
+          <td class="route" data-label="买入 → 卖出">{html.escape(fees.label(r['buy_src']))} ¥{r['buy_price']:,.2f}
             <span class="arrow">→</span>{html.escape(fees.label(r['sell_src']))} ¥{r['sell_price']:,.2f}</td>
-          <td class="num muted">{r['gross_pct']:+.1f}%</td>
-          <td class="num {'arb-ok' if r['realizable'] else ('arb-bad' if r['net_pct'] < 0 else '')}">
-            {r['net_pct']:+.1f}%</td>
-          <td class="num muted">−{r['fee_drag']:.1f}pt</td>
-          <td class="num {swap_cls}">{swap_cell}</td>
-          <td><span class="tag {cls}">{label}</span></td>
+          {_td("名义价差", f"{r['gross_pct']:+.1f}%", "num muted")}
+          {_td("扣费后", f"{r['net_pct']:+.1f}%",
+               "num " + ("arb-ok" if r['realizable'] else ("arb-bad" if r['net_pct'] < 0 else "")))}
+          {_td("费损", f"−{r['fee_drag']:.1f}pt", "num muted")}
+          {_td("挂刀", swap_cell, f"num {swap_cls}")}
+          {_td("结论", f'<span class="tag {cls}">{label}</span>', "")}
         </tr>""")
     return f"""
-  <table>
+  <div class="tw"><table>
     <thead><tr><th>标的</th><th>买入 → 卖出</th><th class="num">名义价差</th>
     <th class="num">扣费后</th><th class="num">费损</th><th class="num">挂刀</th><th>结论</th></tr></thead>
     <tbody>{''.join(trs)}</tbody>
-  </table>
+  </table></div>
   <p class="hint">「名义价差」是两个挂单价直接相减，看着漂亮但没有意义；
   「扣费后」才是买入成本与卖出净收入之差。费损 = 两者相差的百分点。
   「挂刀」= 买入成本 ÷ Steam 卖出后实得余额，数字越小越划算。</p>"""
@@ -103,16 +132,17 @@ def _rank_table(res, limit: int = 12) -> str:
         tags = "".join(f"<span class='tag warn'>{html.escape(t)}</span> " for t in r["flags"])
         trs.append(f"""
         <tr class="{'rk-top' if r['rank'] <= 3 else ''}">
-          <td class="num">{r['rank']}</td>
-          <td class="name">{html.escape(r['name'])}
+          {_td("#", str(r['rank']), 'num rk-n')}
+          <td class="name" data-label="">
+            <span class="rkno">#{r['rank']}</span>{html.escape(r['name'])}
             <span class="sub">{html.escape(r['category'] or '')}</span></td>
-          <td class="num rk-score">{r['score']:.1f}</td>
-          <td class="num">¥{r['px']:,.2f}</td>
-          <td class="num">{share}</td>
-          <td class="num">{peer}</td>
-          <td class="num">{dem}</td>
-          <td class="num">{fr}</td>
-          <td>{tags or '<span class="muted">—</span>'}</td>
+          {_td("综合分", f"{r['score']:.1f}", 'num rk-score')}
+          {_td("现价", f"¥{r['px']:,.2f}", 'num')}
+          {_td("60 日分位", share, 'num')}
+          {_td("相对板块", peer, 'num')}
+          {_td("买/卖", dem, 'num')}
+          {_td("摩擦", fr, 'num')}
+          {_td("标记", tags or '<span class="muted">—</span>', '')}
         </tr>""")
     deg = ""
     if res.get("degenerate"):
@@ -122,17 +152,52 @@ def _rank_table(res, limit: int = 12) -> str:
     if res.get("excluded"):
         exc = f"<br>已排除 {len(res['excluded'])} 个报价超时或无比价的标的。"
     return f"""
-  <table>
+  <div class="tw"><table>
     <thead><tr><th class="num">#</th><th>标的</th><th class="num">综合分</th>
     <th class="num">现价</th><th class="num">60 日分位</th><th class="num">相对板块</th>
     <th class="num">买/卖</th><th class="num">摩擦</th><th>标记</th></tr></thead>
     <tbody>{''.join(trs)}</tbody>
-  </table>
+  </table></div>
   <p class="hint">「综合分」= 六个信号在池内的等权百分位：自身估值分位（越低越好）、
   板块内相对（比同板块多跌多少）、买盘压力（求购/在售）、挂单收缩、跨平台折价、低摩擦。
   等权是刻意的——一个时点几十条观测拟合不出可信权重，等权至少让每一分都能追到来源。
   <br><b>这是同一时点的相对便宜程度，不是涨跌预测。</b>价格便宜可以更便宜；
   「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。{deg}{exc}</p>"""
+
+
+def _freshness(conn) -> dict:
+    """数据新鲜度。没有这段，「没消息」和「没情况」在用户眼里完全一样。"""
+    last = store.last_ok_fetch(conn)
+    if not last:
+        return {"last": None, "age_h": None, "stale": True,
+                "text": "还没有成功采集过数据"}
+    try:
+        t = datetime.fromisoformat(last)
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - t).total_seconds() / 3600
+    except ValueError:
+        return {"last": last, "age_h": None, "stale": True, "text": "时间戳无法解析"}
+    return {"last": last, "age_h": age, "stale": age > config.STALE_HOURS,
+            "text": _age(age)}
+
+
+def _alert_status(conn) -> str:
+    """最近一次推送的结果。推送挂了必须看得见，否则你会以为「一直没信号」。"""
+    try:
+        fails = conn.execute(
+            "SELECT COUNT(*) c FROM alert_log WHERE ok = 0 "
+            "AND ts >= (SELECT COALESCE(MAX(ts), '') FROM alert_log WHERE ok = 1)",
+        ).fetchone()["c"]
+        last = store.last_alert(conn, ok=True)
+    except Exception:                                    # noqa: BLE001
+        return ""
+    if not last:
+        return "<span class='muted'>尚未成功推送过</span>"
+    when = last["ts"][5:16].replace("T", " ")
+    tail = f"，之后有 {fails} 次失败" if fails else ""
+    return (f"<span class='ok'>✓</span> 最近一次成功推送 {when}"
+            f"（{_esc(last['channel'])}）{tail}")
 
 
 def build(conn) -> str:
@@ -143,29 +208,56 @@ def build(conn) -> str:
         st = indicators.compute(conn, it["id"])
         if not st:
             rows_html.append(
-                f"<tr><td>{html.escape(it['cn_name'] or it['market_hash_name'])}</td>"
-                f"<td colspan='6' class='muted'>数据不足（至少需要 2 个采集点）</td></tr>")
+                f'<tr><td class="name" data-label="">'
+                f'{html.escape(it["cn_name"] or it["market_hash_name"])}</td>'
+                f'<td colspan="6" class="muted" data-label="">'
+                f'数据不足（至少需要 2 个采集点）</td></tr>')
             continue
         name = html.escape(it["cn_name"] or it["market_hash_name"])
         rows_html.append(f"""
         <tr>
-          <td class="name">{name}<span class="sub">{html.escape(it['category'] or '')}</span></td>
-          <td class="num">¥{st['last']:,.2f}</td>
-          <td class="num {_cls(st['chg_24h'])}">{_fmt(st['chg_24h'])}</td>
-          <td class="num {_cls(st['chg_7d'])}">{_fmt(st['chg_7d'])}</td>
-          <td class="num {'zhi' if abs(st['zscore']) >= config.TH_ZSCORE else ''}">{st['zscore']:+.2f}</td>
-          <td class="num">{st['sell_cnt'] if st['sell_cnt'] is not None else '—'}</td>
-          <td>{_spark(st['spark'])}</td>
+          <td class="name" data-label="">{name}<span class="sub">{html.escape(it['category'] or '')}</span></td>
+          {_td("现价", f"¥{st['last']:,.2f}", "num")}
+          {_td("24h", _fmt(st['chg_24h']), f"num {_cls(st['chg_24h'])}")}
+          {_td("7d", _fmt(st['chg_7d']), f"num {_cls(st['chg_7d'])}")}
+          {_td("z-score", f"{st['zscore']:+.2f}",
+               "num " + ("zhi" if abs(st['zscore']) >= config.TH_ZSCORE else ""))}
+          {_td("在售", str(st['sell_cnt']) if st['sell_cnt'] is not None else "—", "num")}
+          {_td("60 日走势", _spark(st['spark']), "spark")}
         </tr>""")
 
     sigs = store.recent_signals(conn, limit=25)
     sig_html = "".join(_sig_row(s) for s in sigs) \
         or "<li class='muted'>暂无信号（数据量够了才会触发）</li>"
+    strong = [s for s in sigs if s["level"] == "strong"]
+    strong_html = "".join(_sig_row(s) for s in strong[:5])
 
-    now = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
+    now_local = datetime.now(timezone.utc).astimezone()
+    now = now_local.strftime("%Y-%m-%d %H:%M")
     demo = "selftest" in config.DB_PATH.name
-    banner = ('<div class="banner">⚠️ 当前为自测合成数据，仅用于验证链路，不是真实行情。'
-              '真实数据在 Actions 跑完 --fetch 后覆盖本页。</div>') if demo else ""
+    fresh = _freshness(conn)
+
+    banners = []
+    if demo:
+        banners.append(
+            '<div class="banner warn">⚠️ 当前为自测合成数据，仅用于验证链路，'
+            '不是真实行情。真实数据在 Actions 跑完 --fetch 后覆盖本页。</div>')
+    if fresh["stale"]:
+        if fresh["last"]:
+            head = (f'<b>数据已 {_esc(fresh["text"])}未更新</b>'
+                    f'（最后一次成功采集：'
+                    f'{_esc(fresh["last"][:16].replace("T", " "))}）')
+            tail = ('下面的价格不是最新的。常见原因：Actions 被停用 / '
+                    'BUFF Cookie 过期 / 源站限流。')
+        else:
+            head = "<b>还没有成功采集过数据</b>"
+            tail = ('第一次部署后这是正常的，等 Actions 跑完一轮就会覆盖本页。'
+                    '如果已经配好还一直是这个状态，说明采集没跑起来——'
+                    '去 Actions 看最近一次运行的日志。')
+        if fresh["last"]:
+            tail += f'超过 {config.STALE_HOURS:.0f} 小时没成功采集即判为过期。'
+        banners.append(f'<div class="banner bad">{head}。{tail}</div>')
+    banner = "".join(banners)
 
     arb = compare.scan(conn, items, lock_days=config.LOCK_DAYS)
     ast = compare.stats(arb)
@@ -175,23 +267,60 @@ def build(conn) -> str:
     rank_html = _rank_table(rk)
     best_swap_cell = (f"{ast['best_swap'] * 100:.1f} 折"
                       if ast["best_swap"] is not None else "—")
+
+    # 顶部「一眼结论」：手机上不用滚动、不用横滑就能看到最重要的三个数
+    top1 = rk["rows"][0] if rk.get("rows") else None
+    top_name = (html.escape(top1["name"]) if top1 else "—")
+    top_score = f"{top1['score']:.1f} 分" if top1 else ""
+    friction = (f"{top1['friction_pct']:.1f}pt 摩擦"
+                if (top1 and top1["friction_pct"] is not None) else "摩擦未知")
+
     return f"""<!doctype html>
 <html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d9480f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="饰品监控">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="180x180" href="icon-180.png">
 <title>CS 饰品监控</title>
 <style>
   :root {{ --bg:#f6f7f9; --card:#fff; --line:#e5e7eb; --txt:#1f2328; --muted:#6b7280;
-           --up:#d9480f; --down:#2f9e44; }}
-  * {{ box-sizing:border-box; }}
-  body {{ margin:0; padding:20px; background:var(--bg); color:var(--txt);
-          font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }}
+           --up:#d9480f; --down:#2f9e44; --accent:#1c7ed6; }}
+  * {{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }}
+  html {{ -webkit-text-size-adjust:100%; }}
+  body {{ margin:0; padding:0 16px 28px; background:var(--bg); color:var(--txt);
+          font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+          padding-left:max(16px,env(safe-area-inset-left));
+          padding-right:max(16px,env(safe-area-inset-right)); }}
   .wrap {{ max-width:1080px; margin:0 auto; }}
-  h1 {{ font-size:18px; margin:0 0 4px; }}
-  .stamp {{ color:var(--muted); font-size:12px; margin-bottom:16px; }}
-  .cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-bottom:16px; }}
-  .card {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }}
-  .card .k {{ color:var(--muted); font-size:12px; }}
-  .card .v {{ font-size:20px; font-weight:600; margin-top:2px; }}
+  .top {{ position:sticky; top:0; z-index:9; display:flex; align-items:baseline;
+          justify-content:space-between; gap:10px; flex-wrap:wrap;
+          padding:10px 0 8px; margin:0 -16px 12px; padding-left:16px; padding-right:16px;
+          background:rgba(246,247,249,.95); backdrop-filter:blur(8px);
+          border-bottom:1px solid var(--line); }}
+  .top h1 {{ font-size:16px; margin:0; }}
+  .top .stamp {{ color:var(--muted); font-size:12px; }}
+  .lead {{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }}
+  .lead .box {{ background:var(--card); border:1px solid var(--line); border-radius:10px;
+                padding:9px 11px; min-width:0; }}
+  .lead .k {{ color:var(--muted); font-size:11px; }}
+  .lead .v {{ font-size:15px; font-weight:600; margin-top:2px; line-height:1.35;
+              overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
+  .lead .s {{ color:var(--muted); font-size:11px; margin-top:1px; }}
+  .cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr));
+            gap:9px; margin-bottom:16px; }}
+  .card {{ background:var(--card); border:1px solid var(--line); border-radius:10px;
+           padding:10px 13px; }}
+  .card .k {{ color:var(--muted); font-size:11px; }}
+  .card .v {{ font-size:19px; font-weight:600; margin-top:2px; }}
+  /* 宽屏也有溢出的可能（700~760px 这一档，九列挤不下）。
+     与其调字号去凑，不如让表格自己能横滑——不影响卡片布局下的窄屏。 */
+  .tw {{ overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:10px; }}
   table {{ width:100%; border-collapse:collapse; background:var(--card);
            border:1px solid var(--line); border-radius:10px; overflow:hidden; }}
   th {{ text-align:left; font-weight:500; color:var(--muted); font-size:12px;
@@ -203,39 +332,112 @@ def build(conn) -> str:
   .num {{ font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }}
   .up {{ color:var(--up); }} .down {{ color:var(--down); }} .flat {{ color:var(--muted); }}
   .zhi {{ font-weight:700; color:#5f3dc4; }}
+  .ok {{ color:#2f9e44; font-weight:700; }}
   .muted {{ color:var(--muted); }}
-  h2 {{ font-size:14px; margin:22px 0 8px; }}
+  h2 {{ font-size:14px; margin:22px 0 8px; scroll-margin-top:56px; }}
+  h2 .n {{ font-weight:400; color:var(--muted); font-size:12px; }}
   ul.sig {{ list-style:none; padding:0; margin:0; background:var(--card);
             border:1px solid var(--line); border-radius:10px; }}
   ul.sig li {{ padding:9px 12px; border-bottom:1px solid var(--line); }}
   ul.sig li:last-child {{ border-bottom:0; }}
   .lv {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px;
-         margin-right:6px; color:#fff; }}
+         margin-right:6px; color:#fff; vertical-align:1px; }}
   .lv.strong {{ background:#d9480f; }} .lv.notice {{ background:#f59f00; }}
   .lv.watch {{ background:#4dabf7; }}
   .stime {{ color:var(--muted); font-size:11px; margin-right:8px; }}
-  footer {{ color:var(--muted); font-size:11px; margin-top:18px; line-height:1.7; }}
-  .banner {{ background:#fff4e6; border:1px solid #ffd8a8; color:#a8560b;
-             padding:8px 12px; border-radius:8px; font-size:12px; margin-bottom:14px; }}
-  .arb-ok {{ color:#1c7ed6; font-weight:600; }}
+  footer {{ color:var(--muted); font-size:11px; margin-top:20px; line-height:1.7; }}
+  footer summary {{ cursor:pointer; font-size:12px; color:var(--txt); padding:6px 0; }}
+  footer .body {{ padding-top:4px; }}
+  .banner {{ padding:9px 12px; border-radius:8px; font-size:12px; margin-bottom:12px;
+             line-height:1.6; }}
+  .banner.warn {{ background:#fff4e6; border:1px solid #ffd8a8; color:#a8560b; }}
+  .banner.bad {{ background:#fff5f5; border:1px solid #ffc9c9; color:#c92a2a; }}
+  .arb-ok {{ color:var(--accent); font-weight:600; }}
   .arb-bad {{ color:var(--muted); }}
   .arb-yes {{ background:#f1f8ff; }}
-  .rk-score {{ font-weight:600; color:#1c7ed6; }}
+  .rk-score {{ font-weight:600; color:var(--accent); }}
+  .rkno {{ display:none; color:var(--accent); font-weight:600; margin-right:4px; }}
   .rk-top {{ background:#f8fbff; }}
   .tag.warn {{ background:#fff4e6; color:#a8560b; }}
   .route {{ font-size:12px; white-space:nowrap; }}
   .route .arrow {{ color:var(--muted); margin:0 5px; }}
-  .tag {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; white-space:nowrap; }}
+  .tag {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px;
+          white-space:nowrap; }}
   .tag.yes {{ background:#d0ebff; color:#1864ab; }}
   .tag.stale {{ background:#f1f3f5; color:#868e96; }}
   .tag.no {{ background:transparent; color:var(--muted); }}
   .hint {{ color:var(--muted); font-size:11px; margin:8px 0 0; line-height:1.7; }}
   .empty {{ padding:14px; background:var(--card); border:1px solid var(--line);
             border-radius:10px; margin:0; }}
+  .mono {{ font-variant-numeric:tabular-nums; }}
+
+  /* ---- 窄屏：表格改成卡片流。七列横滑在手机上等于没有 ---- */
+  @media (max-width:680px) {{
+    body {{ font-size:15px; padding-left:max(12px,env(safe-area-inset-left));
+            padding-right:max(12px,env(safe-area-inset-right)); }}
+    .top {{ margin:0 -12px 10px; padding-left:12px; padding-right:12px; }}
+    .top h1 {{ font-size:15px; }}
+    .lead {{ gap:6px; }}
+    .lead .box {{ padding:8px 9px; }}
+    .lead .v {{ font-size:13px; }}
+    .lead .k, .lead .s {{ font-size:10px; }}
+    .cards {{ grid-template-columns:repeat(4,1fr); gap:7px; }}
+    .card {{ padding:9px 12px; }}
+    .card .v {{ font-size:16px; }}
+    .card .k {{ font-size:10px; }}
+    table, thead, tbody, tr, td, th {{ display:block; }}
+    thead {{ display:none; }}
+    .tw {{ overflow:visible; border-radius:0; }}
+    table {{ border:0; background:transparent; border-radius:0; overflow:visible; }}
+    tr {{ background:var(--card); border:1px solid var(--line); border-radius:12px;
+          margin-bottom:9px; padding:2px 0; overflow:hidden; }}
+    td {{ display:flex; justify-content:space-between; align-items:baseline;
+          gap:10px; border:0; padding:4px 13px; }}
+    td::before {{ content:attr(data-label); color:var(--muted); font-size:12px;
+                  flex:0 0 auto; }}
+    /* 首列（标的）本身当卡片标题用，不需要再顶一个字段名 */
+    td[data-label=""]::before {{ display:none; }}
+    td.name {{ display:block; font-size:16px; font-weight:600;
+               padding:9px 13px 7px; margin-bottom:3px; }}
+    td.name .sub {{ font-size:11px; }}
+    /* 走势图自己占一行，不然和字段名挤在一行只剩一百多像素 */
+    td.spark {{ display:block; padding:0 13px 10px; }}
+    td.spark::before {{ display:none; }}
+    td.spark svg {{ width:100%; height:42px; display:block; }}
+    /* 路线一行放不下，让标签独占一行，箭头才不会落在换行处 */
+    .route {{ white-space:normal; }}
+    td.route {{ display:block; }}
+    td.route::before {{ display:block; margin-bottom:1px; }}
+    td.rk-n {{ display:none; }}
+    .rkno {{ display:inline; font-size:13px; }}
+    ul.sig li {{ padding:10px 13px; }}
+    .hint {{ font-size:12px; }}
+    .banner {{ font-size:12.5px; }}
+  }}
 </style></head><body><div class="wrap">
-  <h1>CS 饰品价格监控</h1>
+  <div class="top">
+    <h1>CS 饰品价格监控</h1>
+    <div class="stamp">更新于 {now} · {_esc(fresh["text"])}</div>
+  </div>
   {banner}
-  <div class="stamp">更新于 {now} · 标的 {b['total']} 个 · 数据源 Steam{'+BUFF' if config.BUFF_COOKIE else ''}</div>
+  <div class="lead">
+    <div class="box">
+      <div class="k">今日相对最便宜</div>
+      <div class="v">{top_name}</div>
+      <div class="s">{top_score} {friction}</div>
+    </div>
+    <div class="box">
+      <div class="k">强信号</div>
+      <div class="v">{len(strong)} 条</div>
+      <div class="s">{"最近 " + strong[0]["ts"][5:16].replace("T", " ") if strong else "近期无"}</div>
+    </div>
+    <div class="box">
+      <div class="k">数据时效</div>
+      <div class="v {"up" if fresh["stale"] else ""}">{_esc(fresh["text"])}</div>
+      <div class="s">阈值 {config.STALE_HOURS:.0f} 小时</div>
+    </div>
+  </div>
+
   <div class="cards">
     <div class="card"><div class="k">上涨</div><div class="v up">{b['up']}</div></div>
     <div class="card"><div class="k">下跌</div><div class="v down">{b['down']}</div></div>
@@ -246,25 +448,42 @@ def build(conn) -> str:
     <div class="card"><div class="k">最佳挂刀</div><div class="v">{best_swap_cell}</div></div>
     <div class="card"><div class="k">数据库</div><div class="v">{store.db_size_mb()}M</div></div>
   </div>
-  <table>
+
+  <h2 id="sig-strong">强信号 <span class="n">（只列 strong，共 {len(strong)} 条 / 近期 {len(sigs)} 条）</span></h2>
+  <ul class="sig">{strong_html or "<li class='muted'>近期没有强信号。</li>"}</ul>
+
+  <h2 id="rank">今日横截面：谁相对最便宜 <span class="n">（前 {min(12, len(rk.get('rows') or []))} 名 / 池 {rk.get('pool', 0)} 个）</span></h2>
+  {rank_html}
+
+  <h2 id="prices">全池价格 <span class="n">（{len(items)} 个标的）</span></h2>
+  <div class="tw"><table>
     <thead><tr><th>标的</th><th class="num">现价</th><th class="num">24h</th>
     <th class="num">7d</th><th class="num">z-score</th><th class="num">在售</th><th>60 日走势</th></tr></thead>
     <tbody>{''.join(rows_html)}</tbody>
-  </table>
-  <h2>今日横截面：谁相对最便宜</h2>
-  {rank_html}
-  <h2>跨平台比价（已扣手续费）</h2>
+  </table></div>
+
+  <h2 id="arb">跨平台比价（已扣手续费）</h2>
   {arb_html}
-  <h2>最新信号</h2>
+
+  <h2 id="sig-all">全部信号 <span class="n">（最近 {len(sigs)} 条）</span></h2>
   <ul class="sig">{sig_html}</ul>
+
   <footer>
-    数据来源：Steam 社区市场公开端点 / BUFF 网页接口（本人自用，低频查询）。<br>
-    价格为挂单价，不等于成交价；z-score 基于 30 日均值。本页面仅供个人参考，不构成任何投资建议。<br>
-    跨平台价差已按各平台费率扣除卖出费（Steam 为 5% + 10%、对净额计费，非 ×0.85）；
-    买入后 {config.LOCK_DAYS} 天交易冷却期内无法转售，任何"今天买今天卖"的价差都不可实现。<br>
-    Steam 钱包余额不可提现、不可转账，只能用于 Steam 内消费，挂刀折扣不构成套现。
-    费率随平台政策变动，可在 <code>collector/fees.py</code> 或用环境变量覆盖。<br>
-    涨色 <span class="up">红</span> / 跌色 <span class="down">绿</span>，遵循国内习惯。
+    <div>推送状态：{_alert_status(conn)}</div>
+    <details>
+      <summary>说明与免责（点开）</summary>
+      <div class="body">
+        数据来源：Steam 社区市场公开端点 / BUFF 网页接口（本人自用，低频查询）。<br>
+        价格为挂单价，不等于成交价；z-score 基于 30 日均值。本页面仅供个人参考，不构成任何投资建议。<br>
+        跨平台价差已按各平台费率扣除卖出费（Steam 为 5% + 10%、对净额计费，非 ×0.85）；
+        买入后 {config.LOCK_DAYS} 天交易冷却期内无法转售，任何"今天买今天卖"的价差都不可实现。<br>
+        Steam 钱包余额不可提现、不可转账，只能用于 Steam 内消费，挂刀折扣不构成套现。
+        费率随平台政策变动，可在 <code>collector/fees.py</code> 或用环境变量覆盖。<br>
+        涨色 <span class="up">红</span> / 跌色 <span class="down">绿</span>，遵循国内习惯。<br>
+        本页不注册 Service Worker：离线缓存会让你看到过期价格，
+        比打不开更危险——宁可打开慢一点，也不给你一份三天前的"最新价"。
+      </div>
+    </details>
   </footer>
 </div></body></html>"""
 
@@ -273,4 +492,10 @@ def write(conn) -> str:
     config.DOCS_DIR.mkdir(parents=True, exist_ok=True)
     out = config.DOCS_DIR / "index.html"
     out.write_text(build(conn), encoding="utf-8")
+    # 图标与 manifest：已存在就跳过，只有第一次跑会花约 1.5 秒
+    icons.write(config.DOCS_DIR)
+    icons.write_manifest(config.DOCS_DIR)
+    # .nojekyll：GitHub Pages 默认跑 Jekyll，遇到下划线开头的文件会静默丢弃，
+    # 也容易把 manifest 当模板处理。这个空文件让它原样发布。
+    (config.DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
     return str(out)

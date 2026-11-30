@@ -11,6 +11,11 @@ from pathlib import Path
 
 from collector import config, store
 
+# 期望的版本号从注册表推导，而不是写死 [1, 2]：
+# 写死的话，每加一个迁移这个用例都要改一次，改的人会顺手把断言跟上，
+# 它就从「守卫」退化成「复述实现」。
+EXPECTED = [1] + [v for v, _ in store.MIGRATIONS]
+
 
 class TestMigrations(unittest.TestCase):
 
@@ -25,23 +30,23 @@ class TestMigrations(unittest.TestCase):
 
     def test_versions_recorded(self):
         with store.connect() as conn:
-            self.assertEqual(store.applied_versions(conn), [1, 2])
+            self.assertEqual(store.applied_versions(conn), EXPECTED)
 
     def test_repeat_init_is_noop(self):
         """这是本项的核心：连跑三次不能报错，版本也不能重复。"""
         store.init_db()
         store.init_db()
         with store.connect() as conn:
-            self.assertEqual(store.applied_versions(conn), [1, 2])
+            self.assertEqual(store.applied_versions(conn), EXPECTED)
             n = conn.execute("SELECT COUNT(*) c FROM _migrations").fetchone()["c"]
-            self.assertEqual(n, 2)
+            self.assertEqual(n, len(EXPECTED))
 
     def test_new_tables_exist(self):
         with store.connect() as conn:
             names = {r[0] for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'")}
         for t in ("_migrations", "item_ids", "rent_quotes", "labels",
-                  "forecasts", "bucket_stats", "events"):
+                  "forecasts", "bucket_stats", "events", "alert_log"):
             self.assertIn(t, names, f"缺表 {t}")
 
     def test_snapshot_has_median(self):
