@@ -43,6 +43,9 @@
   .arb-ok { color:#1c7ed6; font-weight:600; }
   .arb-bad { color:var(--muted); }
   .arb-yes { background:#f1f8ff; }
+  .rk-score { font-weight:600; color:#1c7ed6; }
+  .rk-top { background:#f8fbff; }
+  .tag.warn { background:#fff4e6; color:#a8560b; }
   .route { font-size:12px; white-space:nowrap; }
   .route .arrow { color:var(--muted); margin:0 5px; }
   .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; white-space:nowrap; }
@@ -55,7 +58,7 @@
 </style></head><body><div class="wrap">
   <h1>CS 饰品价格监控</h1>
   <div class="banner">⚠️ 当前为自测合成数据，仅用于验证链路，不是真实行情。真实数据在 Actions 跑完 --fetch 后覆盖本页。</div>
-  <div class="stamp">更新于 2026-11-30 16:54 · 标的 24 个 · 数据源 Steam</div>
+  <div class="stamp">更新于 2026-11-30 17:24 · 标的 24 个 · 数据源 Steam</div>
   <div class="cards">
     <div class="card"><div class="k">上涨</div><div class="v up">9</div></div>
     <div class="card"><div class="k">下跌</div><div class="v down">14</div></div>
@@ -287,6 +290,163 @@
           <td><svg width="110" height="28" viewBox="0 0 110 28"><polyline points="0.0,20.0 1.5,22.1 3.1,24.3 4.6,24.1 6.2,24.2 7.7,22.8 9.3,23.1 10.8,23.6 12.4,24.8 13.9,25.2 15.5,24.3 17.0,22.1 18.6,24.4 20.1,24.1 21.7,24.8 23.2,25.1 24.8,26.0 26.3,24.3 27.9,25.0 29.4,24.0 31.0,23.1 32.5,23.4 34.1,23.2 35.6,22.2 37.2,21.1 38.7,20.6 40.3,21.3 41.8,21.0 43.4,21.6 44.9,21.5 46.5,21.7 48.0,22.9 49.6,23.3 51.1,21.9 52.7,21.2 54.2,19.9 55.8,18.8 57.3,19.5 58.9,18.4 60.4,18.7 62.0,18.6 63.5,17.9 65.1,16.6 66.6,17.1 68.2,16.8 69.7,16.9 71.3,17.8 72.8,16.8 74.4,16.1 75.9,16.6 77.5,15.7 79.0,15.0 80.6,13.6 82.1,14.4 83.7,14.6 85.2,12.8 86.8,12.2 88.3,12.6 89.9,10.1 91.4,7.9 93.0,5.6 94.5,8.1 96.1,5.1 97.6,4.7 99.2,2.0 100.7,2.4 102.3,2.9 103.8,4.3 105.4,2.7 106.9,4.0 108.5,3.1 110.0,4.3" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr></tbody>
   </table>
+  <h2>今日横截面：谁相对最便宜</h2>
+  
+  <table>
+    <thead><tr><th class="num">#</th><th>标的</th><th class="num">综合分</th>
+    <th class="num">现价</th><th class="num">60 日分位</th><th class="num">相对板块</th>
+    <th class="num">买/卖</th><th class="num">摩擦</th><th>标记</th></tr></thead>
+    <tbody>
+        <tr class="rk-top">
+          <td class="num">1</td>
+          <td class="name">AWP | 永恒之枪
+            <span class="sub">狙击枪</span></td>
+          <td class="num rk-score">77.9</td>
+          <td class="num">¥1,014.50</td>
+          <td class="num">2%</td>
+          <td class="num">-38.9%</td>
+          <td class="num">0.28</td>
+          <td class="num">6.43pt</td>
+          <td><span class='tag warn'>还在跌</span> </td>
+        </tr>
+        <tr class="rk-top">
+          <td class="num">2</td>
+          <td class="name">AK-47 | 红线
+            <span class="sub">步枪</span></td>
+          <td class="num rk-score">68.8</td>
+          <td class="num">¥1,653.47</td>
+          <td class="num">2%</td>
+          <td class="num">-59.9%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class='tag warn'>还在跌</span> </td>
+        </tr>
+        <tr class="rk-top">
+          <td class="num">3</td>
+          <td class="name">裂空武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score">68.8</td>
+          <td class="num">¥1,495.06</td>
+          <td class="num">2%</td>
+          <td class="num">-32.7%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.43pt</td>
+          <td><span class='tag warn'>还在跌</span> </td>
+        </tr>
+        <tr class="">
+          <td class="num">4</td>
+          <td class="name">M4A1-S | 印花集
+            <span class="sub">步枪</span></td>
+          <td class="num rk-score">67.9</td>
+          <td class="num">¥9,388.26</td>
+          <td class="num">85%</td>
+          <td class="num">-7.6%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class="muted">—</span></td>
+        </tr>
+        <tr class="">
+          <td class="num">5</td>
+          <td class="name">命悬一线武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score">67.5</td>
+          <td class="num">¥1,660.84</td>
+          <td class="num">5%</td>
+          <td class="num">-42.4%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.43pt</td>
+          <td><span class='tag warn'>还在跌</span> </td>
+        </tr>
+        <tr class="">
+          <td class="num">6</td>
+          <td class="name">M4A4 | 咆哮
+            <span class="sub">步枪</span></td>
+          <td class="num rk-score">65.8</td>
+          <td class="num">¥1,800.67</td>
+          <td class="num">5%</td>
+          <td class="num">-36.6%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class='tag warn'>还在跌</span> </td>
+        </tr>
+        <tr class="">
+          <td class="num">7</td>
+          <td class="name">千瓦武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score">63.3</td>
+          <td class="num">¥1,391.94</td>
+          <td class="num">98%</td>
+          <td class="num">+6.9%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class="muted">—</span></td>
+        </tr>
+        <tr class="">
+          <td class="num">8</td>
+          <td class="name">P250 | 回见
+            <span class="sub">手枪</span></td>
+          <td class="num rk-score">61.7</td>
+          <td class="num">¥1,969.39</td>
+          <td class="num">3%</td>
+          <td class="num">-30.5%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class='tag warn'>还在跌</span> </td>
+        </tr>
+        <tr class="">
+          <td class="num">9</td>
+          <td class="name">反冲武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score">60.4</td>
+          <td class="num">¥1,581.30</td>
+          <td class="num">57%</td>
+          <td class="num">+1.5%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class="muted">—</span></td>
+        </tr>
+        <tr class="">
+          <td class="num">10</td>
+          <td class="name">沙鹰 | 印花集
+            <span class="sub">手枪</span></td>
+          <td class="num rk-score">60.4</td>
+          <td class="num">¥5,558.03</td>
+          <td class="num">30%</td>
+          <td class="num">-13.0%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class="muted">—</span></td>
+        </tr>
+        <tr class="">
+          <td class="num">11</td>
+          <td class="name">AWP | 二西莫夫
+            <span class="sub">狙击枪</span></td>
+          <td class="num rk-score">55.8</td>
+          <td class="num">¥1,012.62</td>
+          <td class="num">90%</td>
+          <td class="num">+0.0%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class="muted">—</span></td>
+        </tr>
+        <tr class="">
+          <td class="num">12</td>
+          <td class="name">英勇大行动武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score">55.8</td>
+          <td class="num">¥8,889.20</td>
+          <td class="num">59%</td>
+          <td class="num">+0.0%</td>
+          <td class="num">0.30</td>
+          <td class="num">6.42pt</td>
+          <td><span class="muted">—</span></td>
+        </tr></tbody>
+  </table>
+  <p class="hint">「综合分」= 六个信号在池内的等权百分位：自身估值分位（越低越好）、
+  板块内相对（比同板块多跌多少）、买盘压力（求购/在售）、挂单收缩、跨平台折价、低摩擦。
+  等权是刻意的——一个时点几十条观测拟合不出可信权重，等权至少让每一分都能追到来源。
+  <br><b>这是同一时点的相对便宜程度，不是涨跌预测。</b>价格便宜可以更便宜；
+  「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。<br>今日无区分力、已退出加权的信号：低摩擦（全池取值几乎相同）。</p>
   <h2>跨平台比价（已扣手续费）</h2>
   
   <table>
@@ -418,7 +578,7 @@
   「扣费后」才是买入成本与卖出净收入之差。费损 = 两者相差的百分点。
   「挂刀」= 买入成本 ÷ Steam 卖出后实得余额，数字越小越划算。</p>
   <h2>最新信号</h2>
-  <ul class="sig"><li><span class='lv strong'>强</span><span class='stime'>2026-11-30 08:54</span>AK-47 | 红线 24 小时跌 -10.5%，现价 ¥1605.31</li><li><span class='lv notice'>提示</span><span class='stime'>2026-11-30 08:54</span>AK-47 | 红线 交易冷却将在 12 小时内解除，可考虑出手</li><li><span class='lv strong'>强</span><span class='stime'>2026-11-30 08:54</span>AK-47 | 红线 持仓浮亏 -15.5%（成本 ¥1900.54，现价 ¥1605.31）</li><li><span class='lv strong'>强</span><span class='stime'>2026-11-30 08:54</span>AK-47 | 二西莫夫 7 天涨 38.5% 且在售量降 61%，疑似扫货</li><li><span class='lv watch'>观察</span><span class='stime'>2026-11-30 08:54</span>AK-47 | 二西莫夫 价格高于 30 日均线 2.9 个标准差（均线 ¥2154.89，现价 ¥2710.09）</li><li><span class='lv watch'>观察</span><span class='stime'>2026-11-30 08:54</span>AK-47 | 火蛇 价格高于 30 日均线 6.7 个标准差（均线 ¥5895.81，现价 ¥8798.30）</li><li><span class='lv notice'>提示</span><span class='stime'>2026-11-30 08:54</span>M4A4 | 咆哮 跨平台扣费后仍有 15.9% 价差：网易 BUFF ¥1800.67 买入 → Steam 社区市场 ¥2400.89 卖出，净 ¥+287.07（名义 33.3%，手续费吃掉 17.4 个点）；折合 Steam 余额 86.2 折（¥2087.74）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li><li><span class='lv notice'>提示</span><span class='stime'>2026-11-30 08:54</span>M4A1-S | 印花集 跨平台扣费后仍有 40.2% 价差：网易 BUFF ¥9388.26 买入 → Steam 社区市场 ¥15142.36 卖出，净 ¥+3779.02（名义 61.3%，手续费吃掉 21.0 个点）；折合 Steam 余额 71.3 折（¥13167.28）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li></ul>
+  <ul class="sig"><li><span class='lv strong'>强</span><span class='stime'>2026-11-30 09:24</span>AK-47 | 红线 24 小时跌 -10.5%，现价 ¥1605.31</li><li><span class='lv notice'>提示</span><span class='stime'>2026-11-30 09:24</span>AK-47 | 红线 交易冷却将在 12 小时内解除，可考虑出手</li><li><span class='lv strong'>强</span><span class='stime'>2026-11-30 09:24</span>AK-47 | 红线 持仓浮亏 -15.5%（成本 ¥1900.54，现价 ¥1605.31）</li><li><span class='lv strong'>强</span><span class='stime'>2026-11-30 09:24</span>AK-47 | 二西莫夫 7 天涨 38.5% 且在售量降 61%，疑似扫货</li><li><span class='lv watch'>观察</span><span class='stime'>2026-11-30 09:24</span>AK-47 | 二西莫夫 价格高于 30 日均线 2.9 个标准差（均线 ¥2154.89，现价 ¥2710.09）</li><li><span class='lv watch'>观察</span><span class='stime'>2026-11-30 09:24</span>AK-47 | 火蛇 价格高于 30 日均线 6.7 个标准差（均线 ¥5895.81，现价 ¥8798.30）</li><li><span class='lv notice'>提示</span><span class='stime'>2026-11-30 09:24</span>M4A4 | 咆哮 跨平台扣费后仍有 15.9% 价差：网易 BUFF ¥1800.67 买入 → Steam 社区市场 ¥2400.89 卖出，净 ¥+287.07（名义 33.3%，手续费吃掉 17.4 个点）；折合 Steam 余额 86.2 折（¥2087.74）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li><li><span class='lv notice'>提示</span><span class='stime'>2026-11-30 09:24</span>M4A1-S | 印花集 跨平台扣费后仍有 40.2% 价差：网易 BUFF ¥9388.26 买入 → Steam 社区市场 ¥15142.36 卖出，净 ¥+3779.02（名义 61.3%，手续费吃掉 21.0 个点）；折合 Steam 余额 71.3 折（¥13167.28）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li></ul>
   <footer>
     数据来源：Steam 社区市场公开端点 / BUFF 网页接口（本人自用，低频查询）。<br>
     价格为挂单价，不等于成交价；z-score 基于 30 日均值。本页面仅供个人参考，不构成任何投资建议。<br>

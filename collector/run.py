@@ -6,7 +6,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import config, dataset, indicators, notify, report, rules, store
+from . import config, cross_section, dataset, indicators, notify, report, rules, store
+from .cross_section import DEFAULT_WEIGHTS, SIGNAL_CN
 from .forecast import labels as labelmod
 from .rules import Signal
 from .sources import buff, generic, steam, uu
@@ -263,14 +264,26 @@ def cmd_selftest(args):
             "SELECT COUNT(*) c FROM labels WHERE ret_excess IS NOT NULL"
         ).fetchone()["c"]
 
+    html = (config.DOCS_DIR / "index.html").read_text(encoding="utf-8")
+    with store.connect() as conn:
+        rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
+                                    platform=config.LABEL_PLATFORM)
+    has_rank = "今日横截面" in html and "rk-score" in html and rk["pool"] > 0
+
     expect = {"drop_24h", "squeeze", "zscore", "position_stop", "lock_expiring",
               "arb_spread"}
     missing = expect - fired
     print(f"[assert] 信号 {sig_n} 条，命中规则: {sorted(fired)}")
     print(f"[assert] 看板生成: {'OK' if has_html else 'FAIL'}")
+    print(f"[assert] 横截面排序: {'OK' if has_rank else 'FAIL'}"
+          f"（池 {rk['pool']} 个，第 1 名 "
+          f"{rk['rows'][0]['name'] if rk['rows'] else '—'}）")
     print(f"[assert] 标签 {lab_n} 条（超额收益完整 {excess_ok} 条）")
     if missing:
         print(f"[assert] ✗ 未触发: {sorted(missing)}")
+        return 2
+    if not has_rank:
+        print("[assert] ✗ 横截面排序缺失，检查 cross_section.rank 与看板段落")
         return 2
     # 合成数据有 60 天 BUFF 报价，14 天窗口下至少产出几个已完成窗口。
     # 一条都没有说明标签链路断了——而标签断了，后面的预测全是空转。
@@ -284,6 +297,98 @@ def cmd_selftest(args):
 def cmd_report(_args):
     with store.connect() as conn:
         print(f"[report] {report.write(conn)}")
+    return 0
+
+
+# ---------------------------------------------------------------- 横截面
+def _pctile(share):
+    return "—" if share is None else f"{share * 100:.0f}%"
+
+
+def _fmt_row(r: dict, detail: bool) -> list[str]:
+    raw = r["raw"]
+    head = (f"{r['rank']:>2}. {r['name']}  {r['score']:.1f} 分  ¥{r['px']:,.2f}"
+            f"   {r['category'] or '—'}")
+    if not detail:
+        marks = f"  [{'/'.join(r['flags'])}]" if r["flags"] else ""
+        return [head + marks]
+
+    share = None if raw["value"] is None else 1 - raw["value"]
+    bits = [
+        f"60 日分位 {_pctile(share)}（越低越便宜）",
+        "相对板块 " + ("—" if raw["peer"] is None
+                     else f"{-raw['peer'] * 100:+.1f}%（负=比板块便宜）"),
+        "买/卖 " + ("—" if raw["demand"] is None else f"{raw['demand']:.2f}"),
+        "挂单 7 天 " + ("—" if raw["supply"] is None else f"{-raw['supply']:+.1f}%"),
+        "跨平台 " + ("—" if raw["basis"] is None else f"{raw['basis']:+.1f}pt"),
+        "摩擦 " + ("—" if r["friction_pct"] is None else f"{r['friction_pct']:.2f}pt"),
+    ]
+    parts = " ".join(f"{SIGNAL_CN[k]}{r['parts'][k]:.0f}" for k in r["used"])
+    dropped = [SIGNAL_CN[k] for k in DEFAULT_WEIGHTS if k not in r["used"]]
+    tail = f"；未计入：{'、'.join(dropped)}" if dropped else ""
+    lines = [head, "    " + " · ".join(bits),
+             f"    信号得分：{parts}（共 {r['n_used']} 项{tail}）"]
+    if r["flags"]:
+        extra = ""
+        if r["mom_14d"] is not None:
+            extra = f"（14 天 {r['mom_14d']:+.1f}%）"
+        lines.append(f"    标记：{'、'.join(r['flags'])}{extra}")
+    return lines
+
+
+def cmd_rank(args):
+    """当日横截面：同一个时点上，池子里谁相对最便宜。"""
+    with store.connect() as conn:
+        res = cross_section.rank_any(conn, src=config.LABEL_SRC,
+                                     platform=config.LABEL_PLATFORM)
+
+    if not res["rows"]:
+        print("[rank] 池内没有可比较的报价。横截面需要同一时点上至少 2 个标的的"
+              "卖一价与买一价；当前库里没有满足条件的数据。")
+        return 2
+
+    when = res["asof"][:16].replace("T", " ")
+    fallback = f"（{res['fallback_from']} 无数据，已退回 {res['src']}）" \
+        if res.get("fallback_from") else ""
+    print(f"[rank] 截面时点 {when} UTC｜池 {res['pool']} 个｜源 {res['src']}{fallback}")
+    if res["excluded"]:
+        who = "、".join(x["name"] for x in res["excluded"][:5])
+        print(f"[rank] 已排除 {len(res['excluded'])} 个（报价超 48h 或无有效价）：{who}")
+    if res["degenerate"]:
+        names = "、".join(f"{SIGNAL_CN[k]}（{k}）" for k in res["degenerate"])
+        print(f"[rank] 今日无区分力：{names}——全池取值几乎相同，对排序没有贡献")
+    print()
+
+    limit = args.top or 5
+    for r in res["rows"][:limit]:
+        for line in _fmt_row(r, detail=True):
+            print(line)
+        print()
+    rest = res["rows"][limit:]
+    if rest:
+        print(f"  —— 其余 {len(rest)} 个 ——")
+        for r in rest:
+            for line in _fmt_row(r, detail=False):
+                print(line)
+        print()
+
+    best = res["rows"][0]
+    print(f"[rank] 综合分最高：{best['name']}（{best['score']:.1f} 分，"
+          f"¥{best['px']:,.2f}）")
+    # 综合分不等于「最便宜」：它混了买盘、挂单、跨平台折价。把最纯的那个口径单列，
+    # 两个答案不一致时，差异本身就是要看的信息。
+    cheap = [r for r in res["rows"] if r["raw"]["value"] is not None]
+    if cheap:
+        low = max(cheap, key=lambda r: r["raw"]["value"])
+        print(f"[rank] 纯估值口径最便宜：{low['name']}（60 日分位 "
+              f"{(1 - low['raw']['value']) * 100:.0f}%，¥{low['px']:,.2f}），"
+              f"综合第 {low['rank']} 名")
+    gate = (f"{best['friction_pct']:.2f}pt）——价格不涨过这个数，买了就是亏。"
+            if best["friction_pct"] is not None else
+            "未知）——该源只给了卖一价、没有买一价，往返摩擦算不出来；"
+            "这种情况下「便宜」只代表报价位置低，不代表能变现。")
+    print(f"[rank] 口径：同一天、同一时点的相对便宜程度排序，**不是收益预测**。"
+          f"当前按 {res['platform']} 费率算往返摩擦（{gate}")
     return 0
 
 
@@ -339,6 +444,9 @@ def main(argv=None):
     p.add_argument("--report-only", action="store_true", help="只重新生成看板")
     p.add_argument("--dataset", action="store_true",
                    help="导特征面板 + 跑数据质量闸门（落盘 data/dataset_*.csv）")
+    p.add_argument("--rank", action="store_true",
+                   help="当日横截面排序：池子里谁相对最便宜")
+    p.add_argument("--top", type=int, default=5, help="--rank 详细展示前 N 个")
     p.add_argument("--sources", default="steam,buff", help="逗号分隔，默认 steam,buff")
     p.add_argument("--limit", type=int, default=0, help="只取前 N 个标的（调试用）")
     p.add_argument("--steam-limit", type=int, default=0,
@@ -361,6 +469,8 @@ def main(argv=None):
         return cmd_report(args)
     if args.dataset:
         return cmd_dataset(args)
+    if args.rank:
+        return cmd_rank(args)
     if args.fetch:
         return cmd_fetch(args)
 

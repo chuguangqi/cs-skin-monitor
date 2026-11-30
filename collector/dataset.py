@@ -112,6 +112,22 @@ def _last_at_or_before(pairs, cutoff):
     return hit
 
 
+def daily_closes(rows, asof) -> list[tuple]:
+    """asof 之前的日收盘序列 [(date, price)]，升序。
+
+    按 UTC 日期取当日最后一条。2 小时一条的源必须重采样到日频才能和日频源比较，
+    否则波动率算出来的是日内噪声。排序与横截面模块共用这一份实现，
+    避免两处各写一遍、日后改一处漏一处。
+    """
+    end = _dt(asof)
+    closes: dict = {}
+    for t, r in _prep(rows):
+        if t > end or r["sell_min"] is None:
+            continue
+        closes[t.date()] = float(r["sell_min"])
+    return sorted(closes.items())
+
+
 # ---------------------------------------------------------------- 特征（纯函数）
 def features(rows, steam_rows, asof, platform: str = "buff") -> dict | None:
     """asof 时点的特征向量。只使用 ts <= asof 的快照，没有数据返回 None。
@@ -136,11 +152,10 @@ def features(rows, steam_rows, asof, platform: str = "buff") -> dict | None:
         out[f"mom_{w}d"] = _pct((px / ref[1] - 1) * 100) if ref and ref[1] > 0 else None
 
     # ---- 日收盘重采样：2 小时一条的源不能直接用相邻点算波动，否则得到的是
-    #      日内噪声，和日频源（BUFF）完全不可比。按 UTC 日期取当日最后一条。
-    closes: dict = {}
-    for t, r in pts:
-        closes[t.date()] = float(r["sell_min"])
-    days = sorted(closes)
+    #      日内噪声，和日频源（BUFF）完全不可比。
+    pairs = daily_closes(rows, end)
+    days = [d for d, _ in pairs]
+    closes = dict(pairs)
 
     def window(n):
         cut = (end - timedelta(days=n)).date()

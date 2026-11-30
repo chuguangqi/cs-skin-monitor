@@ -2,7 +2,7 @@
 import html
 from datetime import datetime, timezone
 
-from . import compare, config, fees, indicators, store
+from . import compare, config, cross_section, fees, indicators, store
 
 
 def _spark(prices, w=110, h=28):
@@ -88,6 +88,53 @@ def _arb_table(rows, limit: int = 10) -> str:
   「挂刀」= 买入成本 ÷ Steam 卖出后实得余额，数字越小越划算。</p>"""
 
 
+def _rank_table(res, limit: int = 12) -> str:
+    """当日横截面。分数是相对便宜程度，不是收益预测——标题与提示都要写清。"""
+    if not res.get("rows"):
+        return ("<p class='muted empty'>暂无可比较的报价。横截面需要同一时点上至少"
+                "两个标的的卖一价与买一价；库里没有满足条件的数据时这里为空。</p>")
+    trs = []
+    for r in res["rows"][:limit]:
+        raw = r["raw"]
+        share = "—" if raw["value"] is None else f"{(1 - raw['value']) * 100:.0f}%"
+        peer = "—" if raw["peer"] is None else f"{-raw['peer'] * 100:+.1f}%"
+        dem = "—" if raw["demand"] is None else f"{raw['demand']:.2f}"
+        fr = "—" if r["friction_pct"] is None else f"{r['friction_pct']:.2f}pt"
+        tags = "".join(f"<span class='tag warn'>{html.escape(t)}</span> " for t in r["flags"])
+        trs.append(f"""
+        <tr class="{'rk-top' if r['rank'] <= 3 else ''}">
+          <td class="num">{r['rank']}</td>
+          <td class="name">{html.escape(r['name'])}
+            <span class="sub">{html.escape(r['category'] or '')}</span></td>
+          <td class="num rk-score">{r['score']:.1f}</td>
+          <td class="num">¥{r['px']:,.2f}</td>
+          <td class="num">{share}</td>
+          <td class="num">{peer}</td>
+          <td class="num">{dem}</td>
+          <td class="num">{fr}</td>
+          <td>{tags or '<span class="muted">—</span>'}</td>
+        </tr>""")
+    deg = ""
+    if res.get("degenerate"):
+        names = "、".join(cross_section.SIGNAL_CN[k] for k in res["degenerate"])
+        deg = f"<br>今日无区分力、已退出加权的信号：{html.escape(names)}（全池取值几乎相同）。"
+    exc = ""
+    if res.get("excluded"):
+        exc = f"<br>已排除 {len(res['excluded'])} 个报价超时或无比价的标的。"
+    return f"""
+  <table>
+    <thead><tr><th class="num">#</th><th>标的</th><th class="num">综合分</th>
+    <th class="num">现价</th><th class="num">60 日分位</th><th class="num">相对板块</th>
+    <th class="num">买/卖</th><th class="num">摩擦</th><th>标记</th></tr></thead>
+    <tbody>{''.join(trs)}</tbody>
+  </table>
+  <p class="hint">「综合分」= 六个信号在池内的等权百分位：自身估值分位（越低越好）、
+  板块内相对（比同板块多跌多少）、买盘压力（求购/在售）、挂单收缩、跨平台折价、低摩擦。
+  等权是刻意的——一个时点几十条观测拟合不出可信权重，等权至少让每一分都能追到来源。
+  <br><b>这是同一时点的相对便宜程度，不是涨跌预测。</b>价格便宜可以更便宜；
+  「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。{deg}{exc}</p>"""
+
+
 def build(conn) -> str:
     items = store.active_items(conn)
     b = indicators.breadth(conn)
@@ -123,6 +170,9 @@ def build(conn) -> str:
     arb = compare.scan(conn, items, lock_days=config.LOCK_DAYS)
     ast = compare.stats(arb)
     arb_html = _arb_table(arb)
+    rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
+                                platform=config.LABEL_PLATFORM, items=items)
+    rank_html = _rank_table(rk)
     best_swap_cell = (f"{ast['best_swap'] * 100:.1f} 折"
                       if ast["best_swap"] is not None else "—")
     return f"""<!doctype html>
@@ -170,6 +220,9 @@ def build(conn) -> str:
   .arb-ok {{ color:#1c7ed6; font-weight:600; }}
   .arb-bad {{ color:var(--muted); }}
   .arb-yes {{ background:#f1f8ff; }}
+  .rk-score {{ font-weight:600; color:#1c7ed6; }}
+  .rk-top {{ background:#f8fbff; }}
+  .tag.warn {{ background:#fff4e6; color:#a8560b; }}
   .route {{ font-size:12px; white-space:nowrap; }}
   .route .arrow {{ color:var(--muted); margin:0 5px; }}
   .tag {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; white-space:nowrap; }}
@@ -198,6 +251,8 @@ def build(conn) -> str:
     <th class="num">7d</th><th class="num">z-score</th><th class="num">在售</th><th>60 日走势</th></tr></thead>
     <tbody>{''.join(rows_html)}</tbody>
   </table>
+  <h2>今日横截面：谁相对最便宜</h2>
+  {rank_html}
   <h2>跨平台比价（已扣手续费）</h2>
   {arb_html}
   <h2>最新信号</h2>
