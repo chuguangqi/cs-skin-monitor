@@ -35,6 +35,63 @@ def load_watchlist():
 
 
 # ---------------------------------------------------------------- 采集
+# ---------------------------------------------------------------- 长期运行自检
+# 免费方案里最先断掉的不是代码，是三样静默失效的东西：
+#   ① 登录 Cookie 到期（BUFF 通常几周，不是几个月）
+#   ② 库体积撞上 GitHub 的单文件 100 MB 上限，push 被拒
+#   ③ 定时任务被 GitHub 按「仓库 60 天无提交活动」自动停用
+# 三者都不抛异常，只会在几天后表现为「看板不更新了」。所以判定放在采集当场，
+# 而不是等你某天想起来去看 Actions 日志。
+COOKIE_HINT = "去 Settings → Secrets and variables → Actions 换一条新的 BUFF_COOKIE"
+
+
+def fault_signals(health, db_mb=None, db_warn_mb=None):
+    """把本轮采集健康度翻译成必须打扰用户的告警，返回 [(rule, level, 文本)]。
+
+    health: [(src, ok, fail, msg), ...]，由各采集器回调填写。
+    纯函数：不联网、不写库，可以用真实故障样本（Cookie 失效 / 全挂 / 体积超限）
+    直接回归，不必等线上真的坏一次。
+    """
+    db_warn_mb = config.DB_WARN_MB if db_warn_mb is None else db_warn_mb
+    out = []
+    total_ok = sum(h[1] for h in health)
+    total_fail = sum(h[2] for h in health)
+    buff_login = any(src == "buff" and ok == 0 and fail > 0
+                     and "Login Required" in (msg or "")
+                     for src, ok, fail, msg in health)
+
+    if total_ok == 0 and total_fail > 0:
+        # 全挂时只发一条源级告警，但**必须优先认「Cookie 过期」**：
+        # 只用 BUFF 一个源时也走这条分支，说「全部数据源采集失败」会把人
+        # 引去查网络，实际该做的是换 Cookie。
+        if buff_login:
+            out.append(("buff_cookie", "strong",
+                        f"BUFF Cookie 已失效（{total_fail} 次请求全部被拒），报价断供。{COOKIE_HINT}"))
+        else:
+            out.append(("source_down", "strong",
+                        f"全部数据源采集失败（{total_fail} 次），请检查 Cookie/网络"))
+    else:
+        for src, ok, fail, msg in health:
+            if src != "buff" or fail == 0:
+                continue
+            if ok == 0 and "Login Required" in (msg or ""):
+                out.append(("buff_cookie", "strong",
+                            f"BUFF Cookie 已失效（{fail} 次请求全部被拒），报价断供。{COOKIE_HINT}"))
+            elif ok == 0:
+                out.append(("buff_down", "strong", f"BUFF 采集全失败（{fail} 次）：{msg}"))
+            elif fail >= ok:
+                # 一半以上挂掉：还没到断供，但已经不是偶发抖动，进日报让人看一眼
+                out.append(("buff_flaky", "watch",
+                            f"BUFF 失败 {fail}/{ok + fail}：{msg}"))
+
+    if db_mb is not None and db_mb >= db_warn_mb:
+        out.append(("db_size", "notice",
+                    f"数据库 {db_mb:.0f} MB，到告警线 {db_warn_mb:.0f} MB。"
+                    f"GitHub 单文件超 100 MB 会拒绝推送，届时采集照跑、看板停更。"
+                    f"跑 --maintain 看时间跨度与年增速，再按 README「长期可用性」迁移"))
+    return out
+
+
 def cmd_fetch(args):
     items = load_watchlist()
     store.init_db()
@@ -60,8 +117,6 @@ def cmd_fetch(args):
     if extra:
         print(f"[fetch] 已启用的扩展平台: {sorted(extra)}")
 
-    total_ok = total_fail = 0
-
     def on_item(item, payload):
         src = payload.pop("_src", "steam")
         clean = {k: v for k, v in payload.items() if k in store.SNAPSHOT_FIELDS}
@@ -72,9 +127,12 @@ def cmd_fetch(args):
         with store.connect() as c:
             store.save_snapshot(c, item["id"], src, **clean)
 
+    health_log: list[tuple] = []
+
     def on_health(src, ok, fail, code, ms, msg):
         with store.connect() as c:
             store.log_health(c, src, ok, fail, code, ms, msg)
+        health_log.append((src, ok, fail, msg))
         print(f"[health] {src}: ok={ok} fail={fail} {ms}ms")
 
     for name in args.sources:
@@ -116,14 +174,12 @@ def cmd_fetch(args):
             print(f"未知数据源: {name}（已在 platforms.json 启用的: "
                   f"{sorted(extra) or '无'}）")
             continue
-        total_ok += ok
-        total_fail += fail
 
-    # 全挂 → 推一条"采集器故障"，否则数据断了你可能一周后才发现
-    if total_ok == 0 and total_fail > 0:
+    # 采集健康度里藏着长期可用的三个死穴，必须在采集当场判定并推出去
+    faults = fault_signals(health_log, db_mb=store.db_size_mb())
+    if faults:
         with store.connect() as conn:
-            notify.send([Signal("source_down", "strong",
-                                f"全部数据源采集失败（{total_fail} 次），请检查 Cookie/网络")],
+            notify.send([Signal(rule=r, level=l, message=m) for r, l, m in faults],
                         conn=conn)
 
     return analyze_and_report()
@@ -621,6 +677,58 @@ def cmd_dataset(args):
     return 0 if q["ok"] else 2
 
 
+def cmd_maintain(args):
+    """长期运行体检：默认只看不删。
+
+    回答三个问题——现在多大、长得多快、还有几个月撞上 GitHub 的 100 MB 上限。
+    这三个数决定了这套免费方案还能撑多久；没有它们，「会不会哪天突然挂」
+    就只能靠猜。真删数据必须显式 --apply，且删除前一定先试算。
+    """
+    store.init_db()
+    size = store.db_size_mb()
+    with store.connect() as conn:
+        st = store.snapshot_stats(conn)
+        health_rows = conn.execute("SELECT COUNT(*) FROM source_health").fetchone()[0]
+        res = None
+        if args.prune_days:
+            res = store.prune_snapshots(conn, args.prune_days, dry_run=not args.apply)
+
+    print(f"[maintain] 库体积 {size} MB"
+          f"（告警线 {config.DB_WARN_MB:.0f} MB，GitHub 单文件硬上限 100 MB）")
+    print(f"[maintain] 标的 {st['items']} 个 / 快照 {st['rows']} 行 / 健康日志 {health_rows} 行")
+
+    growth = 0.0
+    if st["rows"] and st["oldest"] and st["newest"]:
+        span = (datetime.fromisoformat(st["newest"])
+                - datetime.fromisoformat(st["oldest"])).total_seconds() / 86400
+        span = max(1.0, span)
+        rows_per_day = st["rows"] / span
+        bytes_per_row = size * 1024 * 1024 / st["rows"]
+        growth = rows_per_day * 365 * bytes_per_row / 1024 / 1024
+        print(f"[maintain] 跨度 {st['oldest'][:16]} → {st['newest'][:16]}"
+              f"（{span:.1f} 天，{rows_per_day:.0f} 行/天）")
+        print(f"[maintain] 按当前速度约 {growth:.0f} MB/年（体积÷行数含索引，偏高估）")
+        if growth > 0:
+            left = max(0.0, (100 - size) / (growth / 12))
+            print(f"[maintain] 距 100 MB 上限约 {left:.1f} 个月"
+                  f"——{'够用' if left >= 12 else '该迁移了（README「长期可用性」）'}")
+    else:
+        print("[maintain] 库里还没有快照，增速未知（先让 collect 跑起来才有数）")
+
+    if res:
+        verb = "将删除" if res["dry_run"] else "已删除"
+        detail = "、".join(f"{k} {v} 行" for k, v in res["rows"].items())
+        print(f"[maintain] {verb} ts < {res['cutoff'][:16]} 的数据：{detail}")
+        if res["dry_run"]:
+            print(f"[maintain] 以上是试算。确认无误后加 --apply 真删，"
+                  f"删完再跑 --vacuum 回收空间")
+        else:
+            store.vacuum()
+            print(f"[maintain] VACUUM 完成，现在 {store.db_size_mb()} MB")
+
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="CS 饰品价格监控（自用）")
     p.add_argument("--fetch", action="store_true", help="真实采集后分析")
@@ -641,6 +749,12 @@ def main(argv=None):
                    help="Steam 单独限流：只采前 N 个核心标的，其余只走 BUFF")
     p.add_argument("--db", default=None, help="覆盖数据库路径")
     p.add_argument("--vacuum", action="store_true", help="压缩数据库")
+    p.add_argument("--maintain", action="store_true",
+                   help="长期运行体检：体积 / 时间跨度 / 年增速，默认不动任何数据")
+    p.add_argument("--prune-days", type=int, default=0, metavar="天",
+                   help="配合 --maintain：试算删掉 N 天前的快照（还要 --apply 才真删）")
+    p.add_argument("--apply", action="store_true",
+                   help="配合 --prune-days：确认执行删除，随后自动 VACUUM")
     args = p.parse_args(argv)
 
     args.sources = [s.strip() for s in args.sources.split(",") if s.strip()]
@@ -651,6 +765,8 @@ def main(argv=None):
         store.vacuum()
         print(f"[vacuum] 完成，当前 {store.db_size_mb()} MB")
         return 0
+    if args.maintain:
+        return cmd_maintain(args)
     if args.selftest:
         return cmd_selftest(args)
     if args.report_only:

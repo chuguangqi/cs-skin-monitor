@@ -308,6 +308,15 @@ def build(conn) -> str:
             tail = ('第一次部署后这是正常的，等 Actions 跑完一轮就会覆盖本页。'
                     '如果已经配好还一直是这个状态，说明采集没跑起来——'
                     '去 Actions 看最近一次运行的日志。')
+            # 最常见的根因不是「Actions 挂了」，而是标的池里没有跨平台 ID：
+            # BUFF 采集器遇到没有 goods_id 的标的会整批跳过，日志里只有一行
+            # 「没有任何标的配置了 buff_goods_id」。手机上看到空表的人没法去翻日志，
+            # 所以把根因和下一步直接写在横幅上。
+            if items and not any(it["buff_goods_id"] for it in items):
+                tail = (f'标的池里 {len(items)} 个标的都还没有 <code>buff_goods_id</code>，'
+                        f'BUFF 采集器会整批跳过、一行报价都拿不到。'
+                        f'先跑 <code>scripts/resolve_buff_ids.py</code> 回填'
+                        f'（本地需配 <code>BUFF_COOKIE</code>），再等一轮 Actions。')
         if fresh["last"]:
             tail += f'超过 {config.STALE_HOURS:.0f} 小时没成功采集即判为过期。'
         banners.append(f'<div class="banner bad">{head}。{tail}</div>')

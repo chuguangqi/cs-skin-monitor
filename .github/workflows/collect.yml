@@ -2,11 +2,19 @@ name: collect
 
 on:
   schedule:
-    # 每小时。为什么不是 30 分钟：免费私有库的额度是 2000 分钟/月。
-    # 40 标的 × (Steam 3.1s + BUFF 1.5s) ≈ 3 分钟/轮，
-    # 每 30 分钟 = 1440 轮/月 × 3 = 4320 分钟，超预算两倍。
-    # 每小时 = 720 轮/月 + Steam 抽样，约 1370 分钟，留 30% 余量。
-    - cron: "0 * * * *"
+    # 每小时，但**刻意避开整点**。
+    # 为什么不是 :00——UTC 整点是全平台定时任务最挤的时刻，GitHub 官方文档
+    # 明确说高负载时 scheduled job 会延迟甚至直接丢弃。看板的新鲜度阈值是 3
+    # 小时，一小时被丢一次只是变黄，连丢三次就变红，等于自己造故障。
+    # 挪到 :07 错开高峰，成本为零。
+    # 为什么不是 30 分钟：本方案要求 public 仓库（Free 账号的 Pages 只支持 public），
+    # 而 public 仓库的 Actions 不计分钟数，看起来 30 分钟也行。但每轮要真跑
+    # 3–4 分钟（采集 3 分钟 + checkout/装依赖/Pages 部署），30 分钟一轮等于
+    # 一天 48 轮、每轮都在排队抢同一个 concurrency 组，收益很低；
+    # 而价格是给「提前几天判断」用的，1 小时的分辨率已经足够，
+    # 还顺手把 Steam 1000 次/天的配额留住了。
+    # 若哪天把仓库改成 private，2000 分钟/月的免费额度会立刻成为瓶颈。
+    - cron: "7 * * * *"
   workflow_dispatch:        # 手动触发，右上角 Run workflow
 
 permissions:
@@ -69,6 +77,12 @@ jobs:
           LABEL_SRC: "buff"
           DRY_RUN: "0"
         run: python -m collector.run --fetch --steam-limit "$STEAM_LIMIT"
+
+      - name: 长期运行体检
+        if: always()
+        # 每轮在日志里留一行体积与增速。免费方案最怕的不是报错，
+        # 是「半年后某天 push 突然被拒」——那时已经没有缓冲了。
+        run: python -m collector.run --maintain
 
       - name: 回写数据
         id: commit

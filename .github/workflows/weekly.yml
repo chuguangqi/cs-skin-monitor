@@ -13,8 +13,9 @@ name: weekly-uu
 
 on:
   schedule:
-    # 每周一 02:00 UTC = 北京时间周一 10:00
-    - cron: "0 2 * * 1"
+    # 每周一 02:23 UTC = 北京时间周一 10:23。
+    # 避开 :00 —— UTC 整点是定时任务最挤的时刻，GitHub 会延迟或丢弃。
+    - cron: "23 2 * * 1"
   workflow_dispatch:
 
 permissions:

@@ -77,6 +77,19 @@ ALERT_DIGEST_LOOKBACK_H = float(os.getenv("ALERT_DIGEST_LOOKBACK_H", "24"))
 # 没有这条，「没消息」和「没情况」看起来一模一样。
 STALE_HOURS = float(os.getenv("STALE_HOURS", "3"))
 
+# ---------------------------------------------------------------- 长期运行
+# 免费方案里先死的不是代码，是三样东西：登录 Cookie、数据库体积、定时额度。
+# 三者的共同点是静默失效——不主动报警，等你发现时已经断了几周，
+# 而断掉期间的标签（真实成交价）事后补不回来。
+# 库体积闸门：GitHub 对单个文件 100 MB 直接拒绝 push。那时采集照常跑、
+# 提交全失败，看板停在旧日期，日志里只有一行 push 错误。40 标的每小时
+# 约写 170 KB（快照 80 行 + 索引），一年约 60 MB，所以 40 MB 报警
+# 等于提前约 5 个月给出迁移窗口。
+DB_WARN_MB = float(os.getenv("DB_WARN_MB", "40"))
+# 手动维护时默认保留多少天。400 天足够 14 天标签窗口 + 84 天条件概率
+# + 一整年的季节对比。只有 --maintain --prune-days 显式调用才会真删。
+KEEP_DAYS_DEFAULT = int(os.getenv("KEEP_DAYS_DEFAULT", "400"))
+
 # 看板地址（GitHub Pages）。推送消息末尾会带上它——手机上点通知直接跳过来，
 # 不用再去翻书签。留空就不带。
 PAGE_URL = (os.getenv("PAGE_URL") or "").strip()

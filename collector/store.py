@@ -285,6 +285,47 @@ def db_size_mb() -> float:
         return 0.0
 
 
+# ---------------------------------------------------------------- 长期运行体检
+def snapshot_stats(conn) -> dict:
+    """快照表的时间跨度与行数。用来判断「数据在长，还是断了」。"""
+    row = conn.execute(
+        """SELECT MIN(ts) AS oldest, MAX(ts) AS newest, COUNT(*) AS rows
+           FROM price_snapshots"""
+    ).fetchone()
+    items = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+    return {
+        "oldest": row["oldest"],
+        "newest": row["newest"],
+        "rows": row["rows"] or 0,
+        "items": items,
+    }
+
+
+def prune_snapshots(conn, keep_days: int, *, dry_run: bool = True) -> dict:
+    """删掉 keep_days 天以前的快照与健康日志，返回各方将被影响的行数。
+
+    这是全项目**唯一**会减少数据的函数，所以默认 dry_run=True：先报数，
+    确认之后再真删。两者走同一条 SQL 条件，报出来的数就是会删的数，
+    不会出现「说删 100 行、实际删 1000 行」。
+    """
+    if keep_days < 1:
+        raise ValueError("keep_days 必须 >= 1")
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=keep_days)).replace(
+        microsecond=0).isoformat()
+
+    # 快照和健康日志用同一个截止点；signals 是结论，不随快照清（它很轻）。
+    targets = {
+        "price_snapshots": ("SELECT COUNT(*) FROM price_snapshots WHERE ts < ?", (cutoff,)),
+        "source_health": ("SELECT COUNT(*) FROM source_health WHERE ts < ?", (cutoff,)),
+    }
+    out = {"cutoff": cutoff, "keep_days": keep_days, "dry_run": dry_run, "rows": {}}
+    for table, (count_sql, params) in targets.items():
+        out["rows"][table] = conn.execute(count_sql, params).fetchone()[0]
+        if not dry_run:
+            conn.execute(f"DELETE FROM {table} WHERE ts < ?", params)
+    return out
+
+
 # ---------------------------------------------------------------- 推送日志
 def save_alert(conn, *, kind: str, rule: str, level: str, channel: str,
                ok: bool, detail: str | None = None,
