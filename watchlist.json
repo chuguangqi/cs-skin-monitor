@@ -24,6 +24,26 @@
     {"cn_name": "反冲武器箱",                 "market_hash_name": "Revolution Case",                                "category": "箱子",  "buff_goods_id": null},
     {"cn_name": "裂空武器箱",                 "market_hash_name": "Fracture Case",                                  "category": "箱子",  "buff_goods_id": null},
     {"cn_name": "命悬一线武器箱",             "market_hash_name": "Danger Zone Case",                               "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "英勇大行动武器箱",           "market_hash_name": "Operation Bravo Case",                           "category": "箱子",  "buff_goods_id": null}
+    {"cn_name": "英勇大行动武器箱",           "market_hash_name": "Operation Bravo Case",                           "category": "箱子",  "buff_goods_id": null},
+
+    {"_comment": "—— 小件池：单件几十元以内，小资金真正买得起的部分 ——"},
+
+    {"cn_name": "后坐力武器箱",               "market_hash_name": "Recoil Case",                                    "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "梦魇武器箱",                 "market_hash_name": "Dreams & Nightmares Case",                       "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "蛇噬武器箱",                 "market_hash_name": "Snakebite Case",                                 "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "棱彩2号武器箱",              "market_hash_name": "Prisma 2 Case",                                  "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "离合器武器箱",               "market_hash_name": "Clutch Case",                                    "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "地平线武器箱",               "market_hash_name": "Horizon Case",                                   "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "光谱武器箱",                 "market_hash_name": "Spectrum Case",                                  "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "伽玛武器箱",                 "market_hash_name": "Gamma Case",                                     "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "手套武器箱",                 "market_hash_name": "Glove Case",                                     "category": "箱子",  "buff_goods_id": null},
+    {"cn_name": "裂网大行动武器箱",           "market_hash_name": "Shattered Web Case",                             "category": "箱子",  "buff_goods_id": null},
+
+    {"cn_name": "AK-47 | 板岩",               "market_hash_name": "AK-47 | Slate (Field-Tested)",                   "category": "步枪",  "buff_goods_id": null},
+    {"cn_name": "AK-47 | 精英之作",           "market_hash_name": "AK-47 | Elite Build (Field-Tested)",             "category": "步枪",  "buff_goods_id": null},
+    {"cn_name": "M4A4 | 龙王",                "market_hash_name": "M4A4 | Dragon King (Field-Tested)",              "category": "步枪",  "buff_goods_id": null},
+    {"cn_name": "AWP | 树蝰",                 "market_hash_name": "AWP | Atheris (Field-Tested)",                   "category": "狙击枪", "buff_goods_id": null},
+    {"cn_name": "USP-S | 脑皮层",             "market_hash_name": "USP-S | Cortex (Field-Tested)",                  "category": "手枪",  "buff_goods_id": null},
+    {"cn_name": "MAC-10 | 霓虹骑士",          "market_hash_name": "MAC-10 | Neon Rider (Field-Tested)",             "category": "冲锋枪", "buff_goods_id": null}
   ]
 }

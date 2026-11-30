@@ -55,7 +55,10 @@ def load_watchlist(path: Path) -> dict:
         data = {"items": data}
     data.setdefault("items", [])
     for it in data["items"]:
-        it.setdefault("buff_goods_id", None)
+        # 注释行不补字段：补了会在文件里多出一行 "buff_goods_id": null，
+        # 每次跑都产生无意义的 diff。
+        if (it.get("market_hash_name") or "").strip():
+            it.setdefault("buff_goods_id", None)
     return data
 
 
@@ -200,9 +203,14 @@ def main(argv=None) -> int:
         return 2
 
     filled, ambiguous, missing, kept = [], [], [], 0
-    targets = [it for it in data["items"] if args.force or not it.get("buff_goods_id")]
+    # 分节注释行（只有 _comment、没有 market_hash_name）要跳过，
+    # 否则 item["market_hash_name"] 直接抛 KeyError，整批处理中断。
+    # 它们在写回时原样保留——那是文件里的结构，不是待解析的标的。
+    real = [it for it in data["items"] if (it.get("market_hash_name") or "").strip()]
+    targets = [it for it in real if args.force or not it.get("buff_goods_id")]
 
-    print(f"[resolve] 待处理 {len(targets)} 个 / 共 {len(data['items'])} 个\n")
+    print(f"[resolve] 待处理 {len(targets)} 个 / 共 {len(real)} 个"
+          f"（另有 {len(data['items']) - len(real)} 行注释跳过）\n")
 
     for idx, item in enumerate(targets):
         label = item.get("cn_name") or item["market_hash_name"]

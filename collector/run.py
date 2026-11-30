@@ -1,12 +1,14 @@
 """入口：采集 / 自测 / 出报告。"""
 import argparse
 import json
+import math
 import random
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import config, cross_section, dataset, indicators, notify, report, rules, store
+from . import (config, cross_section, dataset, indicators, notify, report, rules,
+               smallcap, store)
 from .cross_section import DEFAULT_WEIGHTS, SIGNAL_CN
 from .forecast import labels as labelmod
 from .rules import Signal
@@ -17,12 +19,19 @@ from .sources import buff, generic, steam, uu
 def load_watchlist():
     data = json.loads(config.WATCHLIST_PATH.read_text(encoding="utf-8"))
     items = data.get("items", data if isinstance(data, list) else [])
+    out = []
     for it in items:
+        # 缺 market_hash_name 的行直接跳过。分节注释行（{"_comment": …}）和
+        # 手写时漏了字段的行都属于这一类；放进去会在库里生成一个空名标的，
+        # 采集时白跑一趟，看板上多一行空白。
+        if not (it.get("market_hash_name") or "").strip():
+            continue
         it.setdefault("cn_name", None)
         it.setdefault("buff_goods_id", None)
         it.setdefault("uu_template_id", None)
         it.setdefault("category", None)
-    return items
+        out.append(it)
+    return out
 
 
 # ---------------------------------------------------------------- 采集
@@ -179,6 +188,21 @@ def analyze_and_report(with_labels: bool = True):
 
 
 # ---------------------------------------------------------------- 自测
+# 自测合成数据的基准价区间（元，对数均匀）。按品类分开，是为了让输出看着像
+# 真实池子：箱子几块、皮肤几十到几百、刀和手套上千。全池一个区间的后果是
+# 「¥7 的蝴蝶刀」——逻辑没错，但拿它判断结果的人会先怀疑逻辑。
+SELFTEST_PRICE_RANGE = {
+    "箱子": (2.0, 40.0),
+    "印花": (5.0, 3000.0),
+    "匕首": (600.0, 15000.0),
+    "手套": (400.0, 12000.0),
+    "步枪": (5.0, 3000.0),
+    "手枪": (5.0, 3000.0),
+    "狙击枪": (5.0, 3000.0),
+    "冲锋枪": (5.0, 3000.0),
+}
+
+
 def cmd_selftest(args):
     """不联网，用合成数据把 存储→指标→规则→报告 全链路跑通，并断言规则命中。"""
     config.DB_PATH = Path(args.db or (config.DATA_DIR / "selftest.db"))
@@ -207,7 +231,14 @@ def cmd_selftest(args):
         store.upsert_items(conn, items)
         rows = store.active_items(conn)
         for it in rows:
-            base = rnd.uniform(60, 12000)
+            # 基准价：按品类取对数均匀区间。两个理由——
+            # 一是 realistic：箱子几元到几十元、皮肤十几到几百、刀和手套上千，
+            #   全池 60–12000 均匀分布会造出「¥7 的蝴蝶刀」这种一眼假的价格，
+            #   拿来看输出的时候会误判逻辑；
+            # 二是 coverage：小资金（买得起）这条路径必须有标的才能走到，
+            #   之前全池最低 800 元，预算筛选永远返回空，等于没测。
+            lo, hi = SELFTEST_PRICE_RANGE.get(it["category"] or "", (5.0, 3000.0))
+            base = math.exp(rnd.uniform(math.log(lo), math.log(hi)))
             drift = rnd.uniform(-0.0015, 0.0018)
             price = base
             cnt = rnd.randint(200, 3000)
@@ -216,7 +247,11 @@ def cmd_selftest(args):
 
             for i in range(720, 0, -1):          # 60 天 × 每 2 小时
                 ts = (now - timedelta(hours=2 * i)).isoformat()
-                price = max(1.0, price * (1 + drift + rnd.gauss(0, 0.012)))
+                # 每 2 小时一步、σ=0.5% → 日波动约 1.7%（12 步按 √12 叠加），
+                # 贴近真实箱子/皮肤的日常波动。原来取 0.012（日波动约 4%）时，
+                # 「14 天常规波动能不能覆盖摩擦」永远成立——那正是小资金最该
+                # 判断的一项，被过大的合成波动静默地判成了「全都行」。
+                price = max(1.0, price * (1 + drift + rnd.gauss(0, 0.005)))
                 cnt = max(1, int(cnt * (1 + rnd.gauss(0, 0.03))))
 
                 p, c = price, cnt
@@ -278,11 +313,18 @@ def cmd_selftest(args):
     with store.connect() as conn:
         rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
                                     platform=config.LABEL_PLATFORM)
+        # 小资金路径：预算 ¥300 时必须还有东西可排。这项守的是合成数据本身——
+        # 基准价区间一旦改回「全池都上千元」，预算筛选就永远返回空，
+        # 而空结果和「预算不够」在输出上看起来一样，很容易被当成正常。
+        rkB = cross_section.rank_any(conn, src=config.LABEL_SRC,
+                                     platform=config.LABEL_PLATFORM, budget=300.0)
         schema_version = max(store.applied_versions(conn))
         has_alert_log = conn.execute(
             "SELECT COUNT(*) c FROM sqlite_master WHERE type='table' AND name='alert_log'"
         ).fetchone()["c"] == 1
     has_rank = "今日横截面" in html and "rk-score" in html and rk["pool"] > 0
+    has_budget = rkB["pool"] > 0 and rkB["pool"] < rk["pool"]
+    budget_plan = smallcap.plan(rkB, 300.0) if has_budget else None
 
     # 手机端：窄屏卡片化靠 data-label + media query，缺一个就退化成横滑表格。
     # manifest + 图标决定能不能「加到主屏」，这是从「能看」到「天天看」的差别。
@@ -311,6 +353,12 @@ def cmd_selftest(args):
     print(f"[assert] 横截面排序: {'OK' if has_rank else 'FAIL'}"
           f"（池 {rk['pool']} 个，第 1 名 "
           f"{rk['rows'][0]['name'] if rk['rows'] else '—'}）")
+    print(f"[assert] 小资金路径: {'OK' if has_budget else 'FAIL'}"
+          f"（预算 ¥300 可买 {rkB['pool']}/{rk['pool']} 个"
+          + (f"，最便宜 ¥{budget_plan['min_cost']:,.2f}"
+             if budget_plan and budget_plan.get("min_cost") else "") + "）")
+    if budget_plan:
+        print(f"[assert]   判定：{budget_plan['verdict']}")
     print(f"[assert] 标签 {lab_n} 条（超额收益完整 {excess_ok} 条）")
     if missing:
         print(f"[assert] ✗ 未触发: {sorted(missing)}")
@@ -323,6 +371,10 @@ def cmd_selftest(args):
         return 2
     if not has_rank:
         print("[assert] ✗ 横截面排序缺失，检查 cross_section.rank 与看板段落")
+        return 2
+    if not has_budget:
+        print("[assert] ✗ 预算筛选没筛出东西：要么合成数据里没有小件，"
+              "要么 budget 没传进 rank()")
         return 2
     # 合成数据有 60 天 BUFF 报价，14 天窗口下至少产出几个已完成窗口。
     # 一条都没有说明标签链路断了——而标签断了，后面的预测全是空转。
@@ -412,24 +464,60 @@ def _fmt_row(r: dict, detail: bool) -> list[str]:
     return lines
 
 
+def _fmt_budget_line(r: dict) -> str:
+    """一行把「这注值不值」说完：回本要涨多少、常规波动够不够、一注赚多少。"""
+    if r.get("rise_needed_pct") is None:
+        return "    回本门槛：算不出（该源没有买一价，往返摩擦未知）"
+    bits = [f"回本要涨 {r['rise_needed_pct']:.2f}%"]
+    if r.get("sigma_h_pct") is not None:
+        bits.append(f"{smallcap.HORIZON_DAYS} 天常规波动 {r['sigma_h_pct']:.2f}%"
+                    f"（{r['climb']:.2f} 倍）")
+        if r.get("profit_1sigma") is not None:
+            bits.append(f"涨满一个标准差每注净 {r['profit_1sigma']:+.2f} 元")
+    else:
+        bits.append("波动率未知，判断不了翻不翻得过去")
+    if r.get("lots") is not None:
+        bits.append(f"预算可买 {r['lots']} 注")
+    return "    " + " · ".join(bits)
+
+
 def cmd_rank(args):
     """当日横截面：同一个时点上，池子里谁相对最便宜。"""
+    budget = args.budget
     with store.connect() as conn:
         res = cross_section.rank_any(conn, src=config.LABEL_SRC,
-                                     platform=config.LABEL_PLATFORM)
+                                     platform=config.LABEL_PLATFORM,
+                                     budget=budget)
 
     if not res["rows"]:
+        if res.get("short_of_budget"):
+            print(f"[budget] {smallcap.plan(res, budget)['verdict']}")
+            return 2
         print("[rank] 池内没有可比较的报价。横截面需要同一时点上至少 2 个标的的"
               "卖一价与买一价；当前库里没有满足条件的数据。")
         return 2
 
+    # 摩擦、回本涨幅、波动覆盖倍数、一注绝对盈亏：全部现算，不依赖预测。
+    plan = smallcap.plan(res, budget) if budget is not None else None
+    smallcap.annotate(res["rows"])
+
     when = res["asof"][:16].replace("T", " ")
     fallback = f"（{res['fallback_from']} 无数据，已退回 {res['src']}）" \
         if res.get("fallback_from") else ""
-    print(f"[rank] 截面时点 {when} UTC｜池 {res['pool']} 个｜源 {res['src']}{fallback}")
+    scope = (f"池 {res['pool']} 个（买得起）/ 全池 {res['pool_all']} 个｜预算 "
+             f"¥{budget:,.0f}｜" if budget is not None
+             else f"池 {res['pool']} 个｜")
+    print(f"[rank] 截面时点 {when} UTC｜{scope}源 {res['src']}{fallback}")
     if res["excluded"]:
-        who = "、".join(x["name"] for x in res["excluded"][:5])
-        print(f"[rank] 已排除 {len(res['excluded'])} 个（报价超 48h 或无有效价）：{who}")
+        over = [x for x in res["excluded"] if x.get("reason") == "超出预算"]
+        other = [x for x in res["excluded"] if x.get("reason") != "超出预算"]
+        if other:
+            who = "、".join(x["name"] for x in other[:5])
+            print(f"[rank] 已排除 {len(other)} 个（报价超 48h 或无有效价）：{who}")
+        if over:
+            who = "、".join(x["name"] for x in over[:5])
+            print(f"[rank] 买不起 {len(over)} 个（超预算）：{who}"
+                  + ("…" if len(over) > 5 else ""))
     if res["degenerate"]:
         names = "、".join(f"{SIGNAL_CN[k]}（{k}）" for k in res["degenerate"])
         print(f"[rank] 今日无区分力：{names}——全池取值几乎相同，对排序没有贡献")
@@ -439,6 +527,8 @@ def cmd_rank(args):
     for r in res["rows"][:limit]:
         for line in _fmt_row(r, detail=True):
             print(line)
+        if plan is not None:
+            print(_fmt_budget_line(r))
         print()
     rest = res["rows"][limit:]
     if rest:
@@ -465,6 +555,24 @@ def cmd_rank(args):
             "这种情况下「便宜」只代表报价位置低，不代表能变现。")
     print(f"[rank] 口径：同一天、同一时点的相对便宜程度排序，**不是收益预测**。"
           f"当前按 {res['platform']} 费率算往返摩擦（{gate}")
+
+    if plan is not None:
+        print()
+        print(f"[budget] {plan['verdict']}")
+        if plan.get("min_cost") is not None:
+            print(f"[budget] 买得起最便宜的一件 ¥{plan['min_cost']:,.2f}，"
+                  f"同一笔钱最多能买 {plan['max_lots']} 注同款")
+        note = smallcap.capital_note(budget, best)
+        if note:
+            print(f"[budget] {note}")
+        order = plan.get("rank_by_climb") or []
+        if order and order[0]["name"] != best["name"]:
+            t = order[0]
+            # 翻越倍数高不等于「更值得买」：倍数 = 波动 ÷ 门槛，倍数高就是波动大，
+            # 而刚被炒过一轮的标的波动也大。只报名字会把最不该碰的那个推上去。
+            print(f"[budget] 翻越倍数最高的是 {t['name']}（{t['climb']:.2f} 倍），"
+                  f"但它综合分只有 {t['score']:.1f}——倍数高只说明波动大，"
+                  f"常常意味着它刚动过一轮。便宜和波动大是两件事，别只看这一项")
     return 0
 
 
@@ -522,6 +630,8 @@ def main(argv=None):
                    help="导特征面板 + 跑数据质量闸门（落盘 data/dataset_*.csv）")
     p.add_argument("--rank", action="store_true",
                    help="当日横截面排序：池子里谁相对最便宜")
+    p.add_argument("--budget", type=float, default=None, metavar="元",
+                   help="只排买得起的标的（配合 --rank），并算回本门槛与一注盈亏")
     p.add_argument("--alert-test", action="store_true",
                    help="给已配置的推送渠道各发一条测试消息")
     p.add_argument("--top", type=int, default=5, help="--rank 详细展示前 N 个")

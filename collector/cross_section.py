@@ -29,7 +29,7 @@ from __future__ import annotations
 import os
 from datetime import date, datetime, time, timedelta, timezone
 
-from . import dataset, store
+from . import dataset, fees, store
 
 # 等权。要改权重走环境变量 RANK_W_<SIGNAL>，便于对比不同先验的排序差异。
 DEFAULT_WEIGHTS = {
@@ -175,6 +175,11 @@ def snapshot(conn, asof=None, src: str = "buff", platform: str = "buff",
             "basis_pct": f["steam_basis_pct"],
             "cnt_chg_7d": f["cnt_chg_7d"],
             "hist_n": hist_n,
+            # 波动率是判断「摩擦翻不翻得过去」的唯一依据，必须带出来：
+            # 摩擦 6.4 个点，日波动 0.5 个点的标的和 2 个点的标的，
+            # 是两件完全不同的事。
+            "vol_14d": f["vol_14d"],
+            "spread_pct": f["spread_pct"],
             # 原始信号：先存「越便宜越大」的方向，避免下游再翻一次方向搞反
             "raw": {
                 "value": None if share is None else 1 - share,
@@ -237,12 +242,17 @@ def _degenerate(rows: list[dict], rel_tol: float = 0.01) -> list[str]:
 # ---------------------------------------------------------------- 排序
 def rank(conn, asof=None, src: str = "buff", platform: str = "buff",
          items=None, weights: dict | None = None,
-         stale_age_h: float = STALE_AGE_H) -> dict:
-    """当日横截面排序。返回 {asof, rows(按分数降序), degenerate, weights, pool}。"""
+         stale_age_h: float = STALE_AGE_H, budget: float | None = None) -> dict:
+    """当日横截面排序。返回 {asof, rows(按分数降序), degenerate, weights, pool}。
+
+    `budget` 给定时只排「买得起」的那一部分。这是两个不同问题的分界：
+    没有预算时问的是「市场里谁最便宜」，给了预算问的是「我手上这些钱能买的
+    东西里谁最便宜」——后者的答案集合更小，名次也会变。
+    """
     asof, rows = snapshot(conn, asof, src, platform, items)
     meta = {
-        "asof": asof, "src": src, "platform": platform,
-        "pool": 0, "excluded": [], "degenerate": [],
+        "asof": asof, "src": src, "platform": platform, "budget": budget,
+        "pool": 0, "pool_all": 0, "excluded": [], "degenerate": [],
         "weights": weights or _weights(),
         "note": "同一时点的相对便宜程度排序，不是收益预测",
     }
@@ -252,20 +262,50 @@ def rank(conn, asof=None, src: str = "buff", platform: str = "buff",
     fresh = []
     for r in rows:
         if r["age_h"] is not None and r["age_h"] > stale_age_h:
-            meta["excluded"].append({"name": r["name"], "age_h": r["age_h"]})
+            meta["excluded"].append({"name": r["name"], "age_h": r["age_h"],
+                                     "reason": "报价过期"})
             continue
         if r["px"] is None:
             meta["excluded"].append({"name": r["name"], "reason": "无有效报价"})
             continue
         fresh.append(r)
+    meta["pool_all"] = len(fresh)
 
+    # 板块基准必须在**全池**上算：板块中位数描述的是市场，不是你的钱包。
+    # 先按预算裁完再算基准，会让「预算只够买箱子」变成「箱子是唯一的板块」，
+    # 相对强弱全部失真。
     _fill_peer(fresh)
-    w = meta["weights"]
-    parts = {k: pct_rank({r["item_id"]: r["raw"].get(k) for r in fresh})
-             for k in DEFAULT_WEIGHTS}
-    degenerate = _degenerate(fresh)
 
     for r in fresh:
+        r["cost"] = fees.cost_to_buy(platform, r["px"])
+        r["lots"] = int(budget // r["cost"]) if budget and r["cost"] > 0 else None
+
+    if budget is not None:
+        priced = [r for r in fresh
+                  if r["cost"] is not None and 0 < r["cost"] <= budget]
+        for r in fresh:
+            if r not in priced:
+                meta["excluded"].append({
+                    "name": r["name"], "reason": "超出预算",
+                    "cost": r["cost"], "budget": budget})
+        # 买得起的一个都没有时，报的是「预算不够」而不是「市场没数据」——
+        # 这两种情况的下一步完全不同。
+        if not priced:
+            meta["short_of_budget"] = True
+            meta["cheapest"] = min(
+                (r for r in fresh if r["cost"] is not None),
+                key=lambda r: r["cost"], default=None)
+            return dict(meta, rows=[])
+        pool = priced
+    else:
+        pool = fresh
+
+    w = meta["weights"]
+    parts = {k: pct_rank({r["item_id"]: r["raw"].get(k) for r in pool})
+             for k in DEFAULT_WEIGHTS}
+    degenerate = _degenerate(pool)
+
+    for r in pool:
         got = {k: parts[k][r["item_id"]] for k in DEFAULT_WEIGHTS
                if r["item_id"] in parts[k]}
         # 没有区分力的信号必须**退出加权**，不能只打个标记：
@@ -289,7 +329,7 @@ def rank(conn, asof=None, src: str = "buff", platform: str = "buff",
         if r["hist_n"] < MIN_HISTORY_DAYS:
             r["flags"].append("历史太短")
 
-    ranked_rows = fresh
+    ranked_rows = pool
     # 「摩擦重」按池内相对水平标，而不是固定 6 个点：固定阈值会在全池摩擦
     # 都相同时给每个人挂同一个标签，等于没说。全池相同时它已是退化信号，不标。
     fr = [r["friction_pct"] for r in ranked_rows if r["friction_pct"] is not None]
@@ -324,9 +364,12 @@ def rank_any(conn, asof=None, src: str = "buff", platform: str = "buff",
 
     退回时费率也跟着换成 Steam——摩擦必须按「你实际会在哪个平台成交」算，
     用 BUFF 的 1.5% 去套 Steam 的报价，摩擦会少算 13 个百分点。
+
+    预算不够时不退回：那不是「这个源没数据」，而是「这些钱买不了这个源的报价」，
+    退回 Steam 只会换一批更贵的报价，把「预算不够」伪装成「换个源就有了」。
     """
     res = rank(conn, asof, src, platform, items, **kw)
-    if res["pool"] == 0 and src != "steam":
+    if res["pool"] == 0 and src != "steam" and not res.get("short_of_budget"):
         alt = rank(conn, asof, "steam", "steam", items, **kw)
         if alt["pool"]:
             alt["fallback_from"] = src

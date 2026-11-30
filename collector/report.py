@@ -9,7 +9,8 @@
 import html
 from datetime import datetime, timezone
 
-from . import compare, config, cross_section, fees, icons, indicators, store
+from . import (compare, config, cross_section, fees, icons, indicators,
+               smallcap, store)
 
 LEVEL_CN = {"strong": "强", "notice": "提示", "watch": "观察"}
 
@@ -165,6 +166,59 @@ def _rank_table(res, limit: int = 12) -> str:
   「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。{deg}{exc}</p>"""
 
 
+def _budget_section(res, plan, budget: float, limit: int = 10) -> str:
+    """小资金视角：只列买得起的，并把「翻不翻得过摩擦」摊开。
+
+    这一节和上面那张横截面表是两个问题：上面问「市场里谁最便宜」，
+    这里问「我这些钱能买的里面，谁值得占着资金」。池子不同，名次也会不同。
+    """
+    rows = res.get("rows") or []
+    head = (f'<h2 id="budget">小资金视角：¥{budget:,.0f} 能买什么 '
+            f'<span class="n">（买得起 {res.get("pool", 0)} 个 / '
+            f'全池 {res.get("pool_all", 0)} 个）</span></h2>')
+    if not rows:
+        cheap = res.get("cheapest")
+        why = (f"预算 ¥{budget:,.0f} 买不起池子里任何一件，"
+               f"最便宜的 {html.escape(cheap['name'])} 要 ¥{cheap['cost']:,.2f}。"
+               if cheap else "池子里没有可用报价。")
+        return head + f'<p class="muted empty">{why}</p>'
+
+    trs = []
+    for r in rows[:limit]:
+        climb = r.get("climb")
+        rise = r.get("rise_needed_pct")
+        sig = r.get("sigma_h_pct")
+        ok = climb is not None and climb >= smallcap.CLIMB_OK
+        tag = ("<span class='tag ok'>翻得过</span>" if ok
+               else "<span class='tag warn'>翻不过</span>" if climb is not None
+               else "<span class='muted'>波动未知</span>")
+        trs.append(f"""
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#{r['rank']}</span>{html.escape(r['name'])}
+            <span class="sub">{html.escape(r['category'] or '')}</span></td>
+          {_td("单价", f"¥{r['cost']:,.2f}", 'num')}
+          {_td("可买", f"{r.get('lots') or 0} 注", 'num')}
+          {_td("回本要涨", "—" if rise is None else f"{rise:.2f}%", 'num')}
+          {_td("14 天常规波动", "—" if sig is None else f"{sig:.2f}%", 'num')}
+          {_td("倍数", "—" if climb is None else f"{climb:.2f}", 'num')}
+          {_td("判定", tag, '')}
+        </tr>""")
+
+    note = smallcap.capital_note(budget, rows[0])
+    return head + f"""
+  <div class="tw"><table>
+    <thead><tr><th>标的</th><th class="num">单价</th><th class="num">可买</th>
+    <th class="num">回本要涨</th><th class="num">14 天常规波动</th>
+    <th class="num">倍数</th><th>判定</th></tr></thead>
+    <tbody>{''.join(trs)}</tbody>
+  </table></div>
+  <p class="hint">{html.escape(plan['verdict'])}<br>
+  「回本要涨」不是摩擦本身：摩擦是「现在卖掉亏成本的比例」，价格要乘 1/(1−摩擦)
+  才回到成本，所以 6.43 个点的摩擦对应 6.87% 的涨幅。「倍数」= 14 天常规波动 ÷
+  回本要涨，≥1 才谈得上「等得到」。<br>{html.escape(note)}</p>"""
+
+
 def _freshness(conn) -> dict:
     """数据新鲜度。没有这段，「没消息」和「没情况」在用户眼里完全一样。"""
     last = store.last_ok_fetch(conn)
@@ -265,6 +319,18 @@ def build(conn) -> str:
     rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
                                 platform=config.LABEL_PLATFORM, items=items)
     rank_html = _rank_table(rk)
+
+    # 配置了预算才出这一节。默认 0 表示「不筛」，不是「预算为零」——
+    # 否则每个没填预算的部署都会看到一句「买不起任何一件」。
+    budget = config.BUDGET_CNY
+    if budget and budget > 0:
+        rkb = cross_section.rank_any(conn, src=config.LABEL_SRC,
+                                     platform=config.LABEL_PLATFORM,
+                                     items=items, budget=budget)
+        planb = smallcap.plan(rkb, budget)
+        budget_html = _budget_section(rkb, planb, budget)
+    else:
+        budget_html = ""
     best_swap_cell = (f"{ast['best_swap'] * 100:.1f} 折"
                       if ast["best_swap"] is not None else "—")
 
@@ -359,6 +425,8 @@ def build(conn) -> str:
   .rkno {{ display:none; color:var(--accent); font-weight:600; margin-right:4px; }}
   .rk-top {{ background:#f8fbff; }}
   .tag.warn {{ background:#fff4e6; color:#a8560b; }}
+  /* 「翻得过」用冷色，跟红色系的告警区分开：它不是警示，是一个通过的门槛 */
+  .tag.ok {{ background:#e3fafc; color:#0b7285; }}
   .route {{ font-size:12px; white-space:nowrap; }}
   .route .arrow {{ color:var(--muted); margin:0 5px; }}
   .tag {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px;
@@ -437,6 +505,7 @@ def build(conn) -> str:
       <div class="s">阈值 {config.STALE_HOURS:.0f} 小时</div>
     </div>
   </div>
+  {budget_html}
 
   <div class="cards">
     <div class="card"><div class="k">上涨</div><div class="v up">{b['up']}</div></div>

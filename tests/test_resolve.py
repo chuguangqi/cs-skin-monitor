@@ -35,7 +35,9 @@ class TestResolve(unittest.TestCase):
         rc = rbi.main(["--watchlist", str(self.tmp),
                        "--fixture", str(FIXTURES / "buff_ok.json")])
         data = json.loads(self.tmp.read_text(encoding="utf-8"))
-        by_name = {i["market_hash_name"]: i for i in data["items"]}
+        # 分节注释行没有 market_hash_name，建索引时要跳过
+        by_name = {i["market_hash_name"]: i for i in data["items"]
+                   if (i.get("market_hash_name") or "").strip()}
 
         # 唯一匹配 → 写入
         self.assertEqual(by_name["AK-47 | Redline (Field-Tested)"]["buff_goods_id"], "35153")
@@ -68,12 +70,29 @@ class TestResolve(unittest.TestCase):
 
     def test_roundtrip_format(self):
         """写回后文件仍是合法 JSON，且一个标的占一行。"""
+        before = json.loads(self.tmp.read_text(encoding="utf-8"))
         rbi.main(["--watchlist", str(self.tmp),
                   "--fixture", str(FIXTURES / "buff_ok.json")])
         text = self.tmp.read_text(encoding="utf-8")
         json.loads(text)
-        item_lines = [ln for ln in text.splitlines() if ln.strip().startswith('{"cn_name"')]
-        self.assertEqual(len(item_lines), 24)
+        item_lines = [ln for ln in text.splitlines()
+                      if ln.strip().startswith('{"')]
+        # 行数跟文件里的条目数对齐，而不是写死一个数字——
+        # 写死的话每次扩池都要改这个用例，改的人会顺手把断言调成「现在多少就多少」，
+        # 它就从守卫退化成复述。
+        self.assertEqual(len(item_lines), len(before["items"]))
+
+    def test_comment_row_survives_and_does_not_abort(self):
+        """注释行要跳过解析、写回时原样保留，不能中断整批也不能被删掉。"""
+        data = json.loads(self.tmp.read_text(encoding="utf-8"))
+        data["items"].insert(0, {"_comment": "分节说明"})
+        self.tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2),
+                            encoding="utf-8")
+        rc = rbi.main(["--watchlist", str(self.tmp),
+                       "--fixture", str(FIXTURES / "buff_ok.json")])
+        self.assertEqual(rc, 1)                       # 与不含注释行时一致
+        after = json.loads(self.tmp.read_text(encoding="utf-8"))
+        self.assertEqual(after["items"][0], {"_comment": "分节说明"})
 
 
 if __name__ == "__main__":

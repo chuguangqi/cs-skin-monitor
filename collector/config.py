@@ -96,3 +96,8 @@ TH_ARB_NET = float(os.getenv("TH_ARB_NET", "8"))          # 真实价差 >= 8% �
 TH_SWAP_MAX = float(os.getenv("TH_SWAP_MAX", "0.78"))     # 挂刀 <= 78 折算划算
 TH_QUOTE_MAX_AGE_H = float(os.getenv("TH_QUOTE_MAX_AGE_H", "3"))  # 报价超过 3h 视为过期
 LOCK_DAYS = int(os.getenv("LOCK_DAYS", "7"))              # 饰品交易冷却天数
+
+# 手上真正能动用的钱（元）。填了之后看板多一节「小资金视角」：只列买得起的，
+# 并算出每件「回本要涨多少、14 天常规波动够不够、一笔钱能买几注」。
+# 0 = 关闭（默认）。这不是筛选偏好，是硬约束：名次再高，买不起也与你无关。
+BUDGET_CNY = float(os.getenv("BUDGET_CNY", "0") or 0)
