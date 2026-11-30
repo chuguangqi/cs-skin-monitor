@@ -1,49 +1,248 @@
 {
   "_comment": "buff_goods_id 留空即可，先跑 Steam；填上 BUFF 商品 ID（商品页 URL 里的数字）才会采 BUFF",
   "items": [
-    {"cn_name": "AK-47 | 红线",              "market_hash_name": "AK-47 | Redline (Field-Tested)",                 "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "AK-47 | 二西莫夫",           "market_hash_name": "AK-47 | Asiimov (Field-Tested)",                  "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "AK-47 | 火蛇",               "market_hash_name": "AK-47 | Fire Serpent (Field-Tested)",            "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "M4A4 | 咆哮",                "market_hash_name": "M4A4 | Howl (Factory New)",                      "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "M4A1-S | 印花集",            "market_hash_name": "M4A1-S | Printstream (Field-Tested)",            "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "M4A1-S | 蓝磷",              "market_hash_name": "M4A1-S | Blue Phosphor (Factory New)",           "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "AWP | 二西莫夫",             "market_hash_name": "AWP | Asiimov (Field-Tested)",                   "category": "狙击枪", "buff_goods_id": null},
-    {"cn_name": "AWP | 巨龙传说",             "market_hash_name": "AWP | Dragon Lore (Factory New)",                "category": "狙击枪", "buff_goods_id": null},
-    {"cn_name": "AWP | 永恒之枪",             "market_hash_name": "AWP | Gungnir (Factory New)",                    "category": "狙击枪", "buff_goods_id": null},
-    {"cn_name": "沙鹰 | 印花集",              "market_hash_name": "Desert Eagle | Printstream (Factory New)",       "category": "手枪",  "buff_goods_id": null},
-    {"cn_name": "格洛克 | 渐变之色",           "market_hash_name": "Glock-18 | Fade (Factory New)",                  "category": "手枪",  "buff_goods_id": null},
-    {"cn_name": "USP-S | 击杀确认",           "market_hash_name": "USP-S | Kill Confirmed (Minimal Wear)",           "category": "手枪",  "buff_goods_id": null},
-    {"cn_name": "P250 | 回见",                "market_hash_name": "P250 | See Ya Later (Factory New)",              "category": "手枪",  "buff_goods_id": null},
-    {"cn_name": "★ 爪子刀 | 多普勒",          "market_hash_name": "★ Karambit | Doppler (Factory New)",             "category": "匕首",  "buff_goods_id": null},
-    {"cn_name": "★ 蝴蝶刀 | 渐变之色",        "market_hash_name": "★ Butterfly Knife | Fade (Factory New)",         "category": "匕首",  "buff_goods_id": null},
-    {"cn_name": "★ M9 刺刀 | 深红之网",       "market_hash_name": "★ M9 Bayonet | Crimson Web (Field-Tested)",      "category": "匕首",  "buff_goods_id": null},
-    {"cn_name": "★ 运动手套 | 潘多拉之盒",    "market_hash_name": "★ Sport Gloves | Pandora's Box (Field-Tested)",  "category": "手套",  "buff_goods_id": null},
-    {"cn_name": "★ 专业手套 | 深红和服",      "market_hash_name": "★ Specialist Gloves | Crimson Kimono (Field-Tested)", "category": "手套", "buff_goods_id": null},
-    {"cn_name": "印花 | Titan (闪亮) 2014",   "market_hash_name": "Sticker | Titan (Holo) | Katowice 2014",         "category": "印花",  "buff_goods_id": null},
-    {"cn_name": "千瓦武器箱",                 "market_hash_name": "Kilowatt Case",                                  "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "反冲武器箱",                 "market_hash_name": "Revolution Case",                                "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "裂空武器箱",                 "market_hash_name": "Fracture Case",                                  "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "命悬一线武器箱",             "market_hash_name": "Danger Zone Case",                               "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "英勇大行动武器箱",           "market_hash_name": "Operation Bravo Case",                           "category": "箱子",  "buff_goods_id": null},
-
-    {"_comment": "—— 小件池：单件几十元以内，小资金真正买得起的部分 ——"},
-
-    {"cn_name": "后坐力武器箱",               "market_hash_name": "Recoil Case",                                    "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "梦魇武器箱",                 "market_hash_name": "Dreams & Nightmares Case",                       "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "蛇噬武器箱",                 "market_hash_name": "Snakebite Case",                                 "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "棱彩2号武器箱",              "market_hash_name": "Prisma 2 Case",                                  "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "离合器武器箱",               "market_hash_name": "Clutch Case",                                    "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "地平线武器箱",               "market_hash_name": "Horizon Case",                                   "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "光谱武器箱",                 "market_hash_name": "Spectrum Case",                                  "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "伽玛武器箱",                 "market_hash_name": "Gamma Case",                                     "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "手套武器箱",                 "market_hash_name": "Glove Case",                                     "category": "箱子",  "buff_goods_id": null},
-    {"cn_name": "裂网大行动武器箱",           "market_hash_name": "Shattered Web Case",                             "category": "箱子",  "buff_goods_id": null},
-
-    {"cn_name": "AK-47 | 板岩",               "market_hash_name": "AK-47 | Slate (Field-Tested)",                   "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "AK-47 | 精英之作",           "market_hash_name": "AK-47 | Elite Build (Field-Tested)",             "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "M4A4 | 龙王",                "market_hash_name": "M4A4 | Dragon King (Field-Tested)",              "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "AWP | 树蝰",                 "market_hash_name": "AWP | Atheris (Field-Tested)",                   "category": "狙击枪", "buff_goods_id": null},
-    {"cn_name": "USP-S | 脑皮层",             "market_hash_name": "USP-S | Cortex (Field-Tested)",                  "category": "手枪",  "buff_goods_id": null},
-    {"cn_name": "MAC-10 | 霓虹骑士",          "market_hash_name": "MAC-10 | Neon Rider (Field-Tested)",             "category": "冲锋枪", "buff_goods_id": null}
+    {
+      "cn_name": "AK-47 | 红线",
+      "market_hash_name": "AK-47 | Redline (Field-Tested)",
+      "category": "步枪",
+      "buff_goods_id": "33960"
+    },
+    {
+      "cn_name": "AK-47 | 二西莫夫",
+      "market_hash_name": "AK-47 | Asiimov (Field-Tested)",
+      "category": "步枪",
+      "buff_goods_id": "763250"
+    },
+    {
+      "cn_name": "AK-47 | 火蛇",
+      "market_hash_name": "AK-47 | Fire Serpent (Field-Tested)",
+      "category": "步枪",
+      "buff_goods_id": "33896"
+    },
+    {
+      "cn_name": "M4A4 | 咆哮",
+      "market_hash_name": "M4A4 | Howl (Factory New)",
+      "category": "步枪",
+      "buff_goods_id": "44717"
+    },
+    {
+      "cn_name": "M4A1-S | 印花集",
+      "market_hash_name": "M4A1-S | Printstream (Field-Tested)",
+      "category": "步枪",
+      "buff_goods_id": "835624"
+    },
+    {
+      "cn_name": "M4A1-S | 蓝磷",
+      "market_hash_name": "M4A1-S | Blue Phosphor (Factory New)",
+      "category": "步枪",
+      "buff_goods_id": "835547"
+    },
+    {
+      "cn_name": "AWP | 二西莫夫",
+      "market_hash_name": "AWP | Asiimov (Field-Tested)",
+      "category": "狙击枪",
+      "buff_goods_id": "34066"
+    },
+    {
+      "cn_name": "AWP | 巨龙传说",
+      "market_hash_name": "AWP | Dragon Lore (Factory New)",
+      "category": "狙击枪",
+      "buff_goods_id": "44060"
+    },
+    {
+      "cn_name": "AWP | 永恒之枪",
+      "market_hash_name": "AWP | Gungnir (Factory New)",
+      "category": "狙击枪",
+      "buff_goods_id": "776764"
+    },
+    {
+      "cn_name": "沙鹰 | 印花集",
+      "market_hash_name": "Desert Eagle | Printstream (Factory New)",
+      "category": "手枪",
+      "buff_goods_id": "781660"
+    },
+    {
+      "cn_name": "格洛克 | 渐变之色",
+      "market_hash_name": "Glock-18 | Fade (Factory New)",
+      "category": "手枪",
+      "buff_goods_id": "35020"
+    },
+    {
+      "cn_name": "USP-S | 击杀确认",
+      "market_hash_name": "USP-S | Kill Confirmed (Minimal Wear)",
+      "category": "手枪",
+      "buff_goods_id": 42183
+    },
+    {
+      "cn_name": "P250 | 回见",
+      "market_hash_name": "P250 | See Ya Later (Factory New)",
+      "category": "手枪",
+      "buff_goods_id": 36077
+    },
+    {
+      "cn_name": "★ 爪子刀 | 多普勒",
+      "market_hash_name": "★ Karambit | Doppler (Factory New)",
+      "category": "匕首",
+      "buff_goods_id": "42998"
+    },
+    {
+      "cn_name": "★ 蝴蝶刀 | 渐变之色",
+      "market_hash_name": "★ Butterfly Knife | Fade (Factory New)",
+      "category": "匕首",
+      "buff_goods_id": "42556"
+    },
+    {
+      "cn_name": "★ M9 刺刀 | 深红之网",
+      "market_hash_name": "★ M9 Bayonet | Crimson Web (Field-Tested)",
+      "category": "匕首",
+      "buff_goods_id": "43083"
+    },
+    {
+      "cn_name": "★ 运动手套 | 潘多拉之盒",
+      "market_hash_name": "★ Sport Gloves | Pandora's Box (Field-Tested)",
+      "category": "手套",
+      "buff_goods_id": "43259"
+    },
+    {
+      "cn_name": "★ 专业手套 | 深红和服",
+      "market_hash_name": "★ Specialist Gloves | Crimson Kimono (Field-Tested)",
+      "category": "手套",
+      "buff_goods_id": 43233
+    },
+    {
+      "cn_name": "印花 | Titan (闪亮) 2014",
+      "market_hash_name": "Sticker | Titan (Holo) | Katowice 2014",
+      "category": "印花",
+      "buff_goods_id": 40981
+    },
+    {
+      "cn_name": "千瓦武器箱",
+      "market_hash_name": "Kilowatt Case",
+      "category": "箱子",
+      "buff_goods_id": "956398"
+    },
+    {
+      "cn_name": "反冲武器箱",
+      "market_hash_name": "Revolution Case",
+      "category": "箱子",
+      "buff_goods_id": "900464"
+    },
+    {
+      "cn_name": "裂空武器箱",
+      "market_hash_name": "Fracture Case",
+      "category": "箱子",
+      "buff_goods_id": "781534"
+    },
+    {
+      "cn_name": "命悬一线武器箱",
+      "market_hash_name": "Danger Zone Case",
+      "category": "箱子",
+      "buff_goods_id": "45237"
+    },
+    {
+      "cn_name": "英勇大行动武器箱",
+      "market_hash_name": "Operation Bravo Case",
+      "category": "箱子",
+      "buff_goods_id": "35879"
+    },
+    {
+      "_comment": "—— 小件池：单件几十元以内，小资金真正买得起的部分 ——"
+    },
+    {
+      "cn_name": "后坐力武器箱",
+      "market_hash_name": "Recoil Case",
+      "category": "箱子",
+      "buff_goods_id": "900464"
+    },
+    {
+      "cn_name": "梦魇武器箱",
+      "market_hash_name": "Dreams & Nightmares Case",
+      "category": "箱子",
+      "buff_goods_id": "886606"
+    },
+    {
+      "cn_name": "蛇噬武器箱",
+      "market_hash_name": "Snakebite Case",
+      "category": "箱子",
+      "buff_goods_id": "857515"
+    },
+    {
+      "cn_name": "棱彩2号武器箱",
+      "market_hash_name": "Prisma 2 Case",
+      "category": "箱子",
+      "buff_goods_id": "779175"
+    },
+    {
+      "cn_name": "离合器武器箱",
+      "market_hash_name": "Clutch Case",
+      "category": "箱子",
+      "buff_goods_id": "45237"
+    },
+    {
+      "cn_name": "地平线武器箱",
+      "market_hash_name": "Horizon Case",
+      "category": "箱子",
+      "buff_goods_id": "759175"
+    },
+    {
+      "cn_name": "光谱武器箱",
+      "market_hash_name": "Spectrum Case",
+      "category": "箱子",
+      "buff_goods_id": "38150"
+    },
+    {
+      "cn_name": "伽玛武器箱",
+      "market_hash_name": "Gamma Case",
+      "category": "箱子",
+      "buff_goods_id": "34989"
+    },
+    {
+      "cn_name": "手套武器箱",
+      "market_hash_name": "Glove Case",
+      "category": "箱子",
+      "buff_goods_id": "35086"
+    },
+    {
+      "cn_name": "裂网大行动武器箱",
+      "market_hash_name": "Shattered Web Case",
+      "category": "箱子",
+      "buff_goods_id": "774681"
+    },
+    {
+      "cn_name": "AK-47 | 板岩",
+      "market_hash_name": "AK-47 | Slate (Field-Tested)",
+      "category": "步枪",
+      "buff_goods_id": "857550"
+    },
+    {
+      "cn_name": "AK-47 | 精英之作",
+      "market_hash_name": "AK-47 | Elite Build (Field-Tested)",
+      "category": "步枪",
+      "buff_goods_id": "33886"
+    },
+    {
+      "cn_name": "M4A4 | 龙王",
+      "market_hash_name": "M4A4 | Dragon King (Field-Tested)",
+      "category": "步枪",
+      "buff_goods_id": 35354
+    },
+    {
+      "cn_name": "AWP | 树蝰",
+      "market_hash_name": "AWP | Atheris (Field-Tested)",
+      "category": "狙击枪",
+      "buff_goods_id": "769178"
+    },
+    {
+      "cn_name": "USP-S | 脑皮层",
+      "market_hash_name": "USP-S | Cortex (Field-Tested)",
+      "category": "手枪",
+      "buff_goods_id": "45370"
+    },
+    {
+      "cn_name": "MAC-10 | 霓虹骑士",
+      "market_hash_name": "MAC-10 | Neon Rider (Field-Tested)",
+      "category": "冲锋枪",
+      "buff_goods_id": "35415"
+    }
   ]
 }
