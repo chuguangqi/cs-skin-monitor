@@ -744,7 +744,9 @@ def cmd_buff_check(args) -> int:
         print("· 没有 BUFF_COOKIE —— 采集不需要它（详情接口游客可读），继续。")
         print("  它只在回填 goods_id 时必要： python scripts/setup_buff.py")
 
-    items = [i for i in load_watchlist() if (i.get("buff_goods_id") or "").strip()]
+    # goods_id 回填后是 int（resolve_buff_ids 写数字），回填前可能是 "" / None /
+    # 字符串 "0"——统一转 str 再判空，int 直接调 .strip() 会 AttributeError
+    items = [i for i in load_watchlist() if str(i.get("buff_goods_id") or "").strip()]
     if not items:
         print("✗ 标的池里一条 buff_goods_id 都没有，BUFF 采集会整批跳过。")
         print("  先回填： python scripts/setup_buff.py --write-env")
