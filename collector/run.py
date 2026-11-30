@@ -7,8 +7,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import config, indicators, notify, report, rules, store
+from .forecast import labels as labelmod
 from .rules import Signal
-from .sources import buff, generic, steam
+from .sources import buff, generic, steam, uu
 
 
 # ---------------------------------------------------------------- 标的池
@@ -18,6 +19,7 @@ def load_watchlist():
     for it in items:
         it.setdefault("cn_name", None)
         it.setdefault("buff_goods_id", None)
+        it.setdefault("uu_template_id", None)
         it.setdefault("category", None)
     return items
 
@@ -29,6 +31,13 @@ def cmd_fetch(args):
 
     with store.connect() as conn:
         store.upsert_items(conn, items)
+        # 悠悠等平台的 ID 走 item_ids 表，不给 items 加列
+        for it in items:
+            if it.get("uu_template_id") and it.get("market_hash_name"):
+                row = conn.execute("SELECT id FROM items WHERE market_hash_name = ?",
+                                   (it["market_hash_name"],)).fetchone()
+                if row:
+                    store.set_item_id(conn, row["id"], "uu", it["uu_template_id"])
         rows = store.active_items(conn)
 
     if args.limit:
@@ -43,11 +52,13 @@ def cmd_fetch(args):
 
     total_ok = total_fail = 0
 
-    allowed = ("sell_min", "buy_max", "sell_cnt", "buy_cnt", "volume")
-
     def on_item(item, payload):
         src = payload.pop("_src", "steam")
-        clean = {k: v for k, v in payload.items() if k in allowed}
+        clean = {k: v for k, v in payload.items() if k in store.SNAPSHOT_FIELDS}
+        # 未知字段要吵，不能静默丢——之前 median 就是这样被白采了几个月
+        dropped = sorted(k for k in payload if k not in store.SNAPSHOT_FIELDS)
+        if dropped:
+            print(f"[warn] {src} 返回了未登记字段 {dropped}，已丢弃（如需要请加进 SNAPSHOT_FIELDS）")
         with store.connect() as c:
             store.save_snapshot(c, item["id"], src, **clean)
 
@@ -58,8 +69,12 @@ def cmd_fetch(args):
 
     for name in args.sources:
         if name == "steam":
+            # Steam 20 次/分、1000 次/天，是全链路最贵的一环，
+            # 因此单独限流：只采最核心的前 N 个，其余交给 BUFF。
+            target = rows[: args.steam_limit] if args.steam_limit else rows
+            print(f"[fetch] steam 采样 {len(target)}/{len(rows)} 个")
             ok, fail = steam.collect(
-                rows,
+                target,
                 lambda it, p: on_item(it, {**p, "_src": "steam"}),
                 on_health,
             )
@@ -68,6 +83,17 @@ def cmd_fetch(args):
                 rows,
                 lambda it, p: on_item(it, {**p, "_src": "buff"}),
                 on_health,
+            )
+        elif name == "uu":
+            # 悠悠必须走专用采集器：它有 appKey + 签名，generic 那套占位符拼 URL 用不了
+            with store.connect() as c:
+                uu_ids = store.item_ids(c, "uu")
+            ok, fail = uu.collect(
+                rows,
+                lambda it, p: on_item(it, {**p, "_src": "uu"}),
+                on_health,
+                ids=uu_ids,
+                path=config.UU_MARKET_PATH,
             )
         elif name in extra:
             ok, fail = generic.collect(
@@ -92,7 +118,7 @@ def cmd_fetch(args):
 
 
 # ---------------------------------------------------------------- 分析
-def analyze_and_report():
+def analyze_and_report(with_labels: bool = True):
     fresh = []
     with store.connect() as conn:
         postions = {p["item_id"]: p for p in store.positions(conn)}
@@ -102,6 +128,18 @@ def analyze_and_report():
                 continue
             fresh.extend(rules.apply(conn, it, st, postions.get(it["id"])))
         b = indicators.breadth(conn)
+
+        if with_labels:
+            # 标签是预测的地基。每天重算一次就够，但这里每次跑都算——
+            # 写入用的是 INSERT OR REPLACE，幂等；成本是几千次纯算术，可忽略。
+            # 数据一旦断掉，标签缺口是无法事后补的，所以宁可多算。
+            lab = labelmod.build_labels(
+                conn, config.HORIZON_DAYS, config.LABEL_SRC, config.LABEL_PLATFORM)
+            if lab["labels"]:
+                print(f"[labels] {lab['horizon_days']} 天窗口："
+                      f"{lab['items']} 标的有样本，落库 {lab['labels']} 条，"
+                      f"覆盖 {lab['asof_points']} 个锚点时点")
+
         path = report.write(conn)
 
     result = notify.send(fresh, b)
@@ -201,16 +239,26 @@ def cmd_selftest(args):
         fired = {r["rule"] for r in conn.execute("SELECT DISTINCT rule FROM signals")}
         sig_n = conn.execute("SELECT COUNT(*) c FROM signals").fetchone()["c"]
         has_html = (config.DOCS_DIR / "index.html").stat().st_size > 2000
+        lab_n = store.label_count(conn, config.HORIZON_DAYS)
+        excess_ok = conn.execute(
+            "SELECT COUNT(*) c FROM labels WHERE ret_excess IS NOT NULL"
+        ).fetchone()["c"]
 
     expect = {"drop_24h", "squeeze", "zscore", "position_stop", "lock_expiring",
               "arb_spread"}
     missing = expect - fired
     print(f"[assert] 信号 {sig_n} 条，命中规则: {sorted(fired)}")
     print(f"[assert] 看板生成: {'OK' if has_html else 'FAIL'}")
+    print(f"[assert] 标签 {lab_n} 条（超额收益完整 {excess_ok} 条）")
     if missing:
         print(f"[assert] ✗ 未触发: {sorted(missing)}")
         return 2
-    print("[assert] ✓ 全部规则按预期命中")
+    # 合成数据有 60 天 BUFF 报价，14 天窗口下至少产出几个已完成窗口。
+    # 一条都没有说明标签链路断了——而标签断了，后面的预测全是空转。
+    if lab_n == 0:
+        print("[assert] ✗ 标签未生成，检查 LABEL_SRC 是否与该源数据匹配")
+        return 2
+    print("[assert] ✓ 全部规则按预期命中，标签已生成")
     return rc
 
 
@@ -227,6 +275,8 @@ def main(argv=None):
     p.add_argument("--report-only", action="store_true", help="只重新生成看板")
     p.add_argument("--sources", default="steam,buff", help="逗号分隔，默认 steam,buff")
     p.add_argument("--limit", type=int, default=0, help="只取前 N 个标的（调试用）")
+    p.add_argument("--steam-limit", type=int, default=0,
+                   help="Steam 单独限流：只采前 N 个核心标的，其余只走 BUFF")
     p.add_argument("--db", default=None, help="覆盖数据库路径")
     p.add_argument("--vacuum", action="store_true", help="压缩数据库")
     args = p.parse_args(argv)

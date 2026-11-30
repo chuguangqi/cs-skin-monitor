@@ -8,10 +8,13 @@ def _parse(ts: str) -> datetime:
     return datetime.fromisoformat(ts)
 
 
-def _pts(conn, item_id: int, src: str, days: int = 60):
-    """[(datetime, price)]，价格优先取在售价，没有则退回求购价。"""
+def _pts(conn, item_id: int, src: str, days: int = 60, asof=None):
+    """[(datetime, price, sell_cnt, buy_cnt, volume)]，价格优先取在售价，无则退回求购价。
+
+    asof 为 as-of 截止点。传它才能做无前视计算——否则回测会把未来数据算进历史指标。
+    """
     out = []
-    for r in store.history(conn, item_id, src, days=days):
+    for r in store.history(conn, item_id, src, days=days, before=asof):
         p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
         if p:
             out.append((_parse(r["ts"]), float(p), r["sell_cnt"], r["buy_cnt"], r["volume"]))
@@ -37,13 +40,22 @@ def _mean_std(xs):
     return m, var ** 0.5
 
 
-def compute(conn, item_id: int, src: str = "steam") -> dict | None:
-    """返回一个标的的核心指标；数据不足返回 None。"""
-    pts = _pts(conn, item_id, src, days=60)
+def compute(conn, item_id: int, src: str = "steam", asof=None) -> dict | None:
+    """返回一个标的的核心指标；数据不足返回 None。
+
+    asof 为 as-of 时点（datetime 或 ISO 字符串）。不传则用当前时刻，行为与旧版一致。
+    所有「N 小时前」的参照点都相对 asof 计算，因此回测时不会看到未来数据。
+    """
+    pts = _pts(conn, item_id, src, days=60, asof=asof)
     if len(pts) < 2:
         return None
 
-    now = datetime.now(timezone.utc)
+    if asof is None:
+        now = datetime.now(timezone.utc)
+    elif isinstance(asof, str):
+        now = datetime.fromisoformat(asof)
+    else:
+        now = asof
     last_ts, last, sell_cnt, buy_cnt, volume = pts[-1]
 
     def chg(hours):

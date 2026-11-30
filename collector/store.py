@@ -7,7 +7,15 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA = (Path(__file__).resolve().parent.parent / "schema.sql").read_text(encoding="utf-8")
+_ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = (_ROOT / "schema.sql").read_text(encoding="utf-8")
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+
+# 版本号 → 迁移文件。schema.sql 视为已冻结的 v1 基线，所有变更走后续版本。
+# 只有登记在这里的迁移才会被执行，文件放错目录不会误跑。
+MIGRATIONS = [
+    (2, "002_forecast.sql"),
+]
 
 
 def utc_now() -> str:
@@ -32,9 +40,53 @@ def connect():
         conn.close()
 
 
+def _columns(conn, table: str) -> set[str]:
+    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
 def init_db() -> None:
+    """建库 + 增量迁移。
+
+    原来的实现每次 executescript(SCHEMA) 全量跑，加一列之后第二次启动就会
+    duplicate column 报错。现在按 _migrations 版本表只跑未应用过的迁移。
+
+    两层幂等：
+      1) 版本表挡住已应用的迁移，不重跑；
+      2) 迁移脚本内部全用 IF NOT EXISTS / 列预检，即使某次跑一半失败，
+         下次重跑也不会因对象已存在而卡住。
+    """
     with connect() as conn:
-        conn.executescript(SCHEMA)
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS _migrations ("
+            "  version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
+        )
+        applied = {r[0] for r in conn.execute("SELECT version FROM _migrations")}
+
+        # v1：基线表结构
+        if 1 not in applied:
+            conn.executescript(SCHEMA)
+            conn.execute("INSERT INTO _migrations (version, applied_at) VALUES (1, ?)",
+                         (utc_now(),))
+
+        # v2+：登记过的迁移
+        for version, filename in MIGRATIONS:
+            if version in applied:
+                continue
+            path = MIGRATIONS_DIR / filename
+            if not path.exists():
+                raise FileNotFoundError(f"迁移 v{version} 的脚本不存在: {path}")
+
+            # ALTER TABLE ADD COLUMN 不幂等，必须先探测列
+            if version == 2 and "median" not in _columns(conn, "price_snapshots"):
+                conn.execute("ALTER TABLE price_snapshots ADD COLUMN median REAL")
+
+            conn.executescript(path.read_text(encoding="utf-8"))
+            conn.execute("INSERT INTO _migrations (version, applied_at) VALUES (?, ?)",
+                         (version, utc_now()))
+
+
+def applied_versions(conn) -> list[int]:
+    return [r[0] for r in conn.execute("SELECT version FROM _migrations ORDER BY version")]
 
 
 def upsert_items(conn, items) -> int:
@@ -58,24 +110,40 @@ def active_items(conn):
     ).fetchall()
 
 
+# save_snapshot 接受的字段；run.py 用它判断哪些字段能落库
+SNAPSHOT_FIELDS = ("sell_min", "buy_max", "sell_cnt", "buy_cnt", "volume", "median")
+
+
 def save_snapshot(conn, item_id: int, src: str, *, sell_min=None, buy_max=None,
-                  sell_cnt=None, buy_cnt=None, volume=None, ts: str | None = None) -> None:
+                  sell_cnt=None, buy_cnt=None, volume=None, median=None,
+                  ts: str | None = None) -> None:
     conn.execute(
         """INSERT OR REPLACE INTO price_snapshots
-           (item_id, ts, src, sell_min, buy_max, sell_cnt, buy_cnt, volume)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (item_id, ts or utc_now(), src, sell_min, buy_max, sell_cnt, buy_cnt, volume),
+           (item_id, ts, src, sell_min, buy_max, sell_cnt, buy_cnt, volume, median)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (item_id, ts or utc_now(), src, sell_min, buy_max, sell_cnt, buy_cnt,
+         volume, median),
     )
 
 
-def history(conn, item_id: int, src: str, days: int = 60):
-    since = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat()
+def history(conn, item_id: int, src: str, days: int = 60, before=None):
+    """取 N 天历史。
+
+    before 为 as-of 截止点（datetime 或 ISO 字符串）。传它才能做无前视的回测：
+    不传时截止到当前时刻，等价于旧行为。始终带 ts <= 上界，即使库里误存了
+    未来数据也不会污染计算。
+    """
+    end = before or datetime.now(timezone.utc)
+    if isinstance(end, str):
+        end = datetime.fromisoformat(end)
+    end = end.replace(microsecond=0)
+    since = (end - timedelta(days=days)).isoformat()
     return conn.execute(
-        """SELECT ts, sell_min, buy_max, sell_cnt, buy_cnt, volume
+        """SELECT ts, sell_min, buy_max, sell_cnt, buy_cnt, volume, median
            FROM price_snapshots
-           WHERE item_id = ? AND src = ? AND ts >= ?
+           WHERE item_id = ? AND src = ? AND ts >= ? AND ts <= ?
            ORDER BY ts""",
-        (item_id, src, since),
+        (item_id, src, since, end.isoformat()),
     ).fetchall()
 
 
@@ -136,6 +204,77 @@ def recent_signals(conn, limit: int = 50):
 def vacuum() -> None:
     with connect() as conn:
         conn.execute("VACUUM")
+
+
+# ---------------------------------------------------------------- 跨平台 ID
+def set_item_id(conn, item_id: int, platform: str, platform_item_id: str) -> None:
+    conn.execute(
+        """INSERT INTO item_ids (item_id, platform, platform_item_id)
+           VALUES (?, ?, ?)
+           ON CONFLICT(item_id, platform) DO UPDATE SET
+               platform_item_id = excluded.platform_item_id""",
+        (item_id, platform, str(platform_item_id)),
+    )
+
+
+def item_ids(conn, platform: str) -> dict[int, str]:
+    """{item_id: platform_item_id}，采集器用它决定哪些标的能采。"""
+    return {
+        r["item_id"]: r["platform_item_id"]
+        for r in conn.execute(
+            "SELECT item_id, platform_item_id FROM item_ids WHERE platform = ?",
+            (platform,),
+        )
+    }
+
+
+# ---------------------------------------------------------------- 标签
+def save_label(conn, item_id: int, asof_ts: str, horizon_days: int,
+               entry_price: float, exit_price: float,
+               ret_net: float, ret_excess: float) -> None:
+    conn.execute(
+        """INSERT OR REPLACE INTO labels
+           (item_id, asof_ts, horizon_days, entry_price, exit_price, ret_net, ret_excess)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (item_id, asof_ts, horizon_days, entry_price, exit_price, ret_net, ret_excess),
+    )
+
+
+def labels(conn, horizon_days: int, since: str | None = None):
+    sql = "SELECT * FROM labels WHERE horizon_days = ?"
+    args: list = [horizon_days]
+    if since:
+        sql += " AND asof_ts >= ?"
+        args.append(since)
+    return conn.execute(sql + " ORDER BY asof_ts, item_id", args).fetchall()
+
+
+def label_count(conn, horizon_days: int | None = None) -> int:
+    if horizon_days is None:
+        row = conn.execute("SELECT COUNT(*) c FROM labels").fetchone()
+    else:
+        row = conn.execute("SELECT COUNT(*) c FROM labels WHERE horizon_days = ?",
+                           (horizon_days,)).fetchone()
+    return row["c"]
+
+
+# ---------------------------------------------------------------- 租金
+def save_rent(conn, item_id: int, platform: str, *, daily_rent=None,
+              available_cnt=None, rent_cnt=None, ts: str | None = None) -> None:
+    conn.execute(
+        """INSERT OR REPLACE INTO rent_quotes
+           (item_id, ts, platform, daily_rent, available_cnt, rent_cnt)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (item_id, ts or utc_now(), platform, daily_rent, available_cnt, rent_cnt),
+    )
+
+
+def last_rent(conn, item_id: int, platform: str = "uu"):
+    return conn.execute(
+        """SELECT * FROM rent_quotes WHERE item_id = ? AND platform = ?
+           ORDER BY ts DESC LIMIT 1""",
+        (item_id, platform),
+    ).fetchone()
 
 
 def db_size_mb() -> float:

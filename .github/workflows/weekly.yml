@@ -1,0 +1,90 @@
+name: weekly-uu
+
+# 悠悠有品的周度校准任务。
+#
+# 为什么单独一个 workflow、还要周频：悠悠部分接口限 1 次/300 秒。
+# 40 个标的轮一圈要 200 分钟，而单个 job 上限 15 分钟只够拿 3 个。
+# 要日覆盖 40 个需 6000 分钟/月，是免费额度（2000）的三倍。
+# 所以悠悠不做预警数据源，只做周度校准：
+#   1) 校准 BUFF ↔ 悠悠的价差
+#   2) 记录日租金，算租赁年化（租金变化慢，周频足够）
+#
+# 只采前 5 个重点标的，作为后续扩量的起点。
+
+on:
+  schedule:
+    # 每周一 02:00 UTC = 北京时间周一 10:00
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write           # 只回写 data/，不部署 Pages
+
+concurrency:
+  group: weekly-uu
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 校验悠悠配置
+        env:
+          UU_APP_KEY: ${{ secrets.UU_APP_KEY }}
+          UU_MARKET_PATH: ${{ secrets.UU_MARKET_PATH }}
+        run: |
+          # 缺配置时不要静默跑过去：一个"成功但什么都没采"的 job 比失败更危险
+          missing=""
+          [ -z "$UU_APP_KEY" ] && missing="$missing UU_APP_KEY"
+          [ -z "$UU_MARKET_PATH" ] && missing="$missing UU_MARKET_PATH"
+          if [ -n "$missing" ]; then
+            echo "::warning::未配置$missing，跳过悠悠采集（这不是失败）"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: 采集悠悠价格与租金
+        if: env.SKIP != '1'
+        env:
+          TZ: Asia/Shanghai
+          UU_APP_KEY: ${{ secrets.UU_APP_KEY }}
+          UU_APP_SECRET: ${{ secrets.UU_APP_SECRET }}
+          UU_PRIVATE_KEY: ${{ secrets.UU_PRIVATE_KEY }}
+          UU_SIGN_SCHEME: ${{ secrets.UU_SIGN_SCHEME }}
+          UU_MARKET_PATH: ${{ secrets.UU_MARKET_PATH }}
+          # 5 标的 × 300s 间隔 ≈ 20 分钟，预算给到 25 分钟留余量
+          UU_MAX_SECONDS: "1500"
+          DRY_RUN: "0"
+        run: python -m collector.run --fetch --sources uu --limit 5 --steam-limit 0
+
+      - name: 回写数据
+        id: commit
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data docs || true
+          if git diff --cached --quiet; then
+            echo "无变化，跳过提交"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore(uu): 周度校准 $(date -u +%Y-%m-%d) [skip ci]"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+# 本 workflow 不部署 Pages：两个 workflow 抢同一个 Pages 源会互相覆盖。
+# collect 每小时跑一次，最多 1 小时后就会把这次采集的结果一起部署上去。

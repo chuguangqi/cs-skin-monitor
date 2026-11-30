@@ -25,6 +25,23 @@ GENERIC_TIMEOUT = float(os.getenv("GENERIC_TIMEOUT", "15"))
 # 单个扩展平台的总采集预算（秒），超过即中止，避免慢接口把 Actions 跑超时
 GENERIC_MAX_SECONDS = float(os.getenv("GENERIC_MAX_SECONDS", "300"))
 
+# 悠悠有品开放平台（appKey + 签名）。签名方案见 collector/sources/uu.py
+UU_APP_KEY = (os.getenv("UU_APP_KEY") or "").strip()
+UU_APP_SECRET = (os.getenv("UU_APP_SECRET") or "").strip()
+UU_PRIVATE_KEY = (os.getenv("UU_PRIVATE_KEY") or "").strip()
+UU_SIGN_SCHEME = (os.getenv("UU_SIGN_SCHEME") or "md5").lower()   # md5 | rsa
+UU_MARKET_PATH = (os.getenv("UU_MARKET_PATH") or "").strip()      # 必须按文档显式配置
+# 部分接口限 1 次/300 秒，所以默认按 300s 排；周度校准只采 5 个标的
+UU_INTERVAL = float(os.getenv("UU_INTERVAL", "300"))
+UU_MAX_SECONDS = float(os.getenv("UU_MAX_SECONDS", "840"))
+
+# 预测：14 天是平台规则强加的下限（买入后 7×24h 冷却才能再卖）
+HORIZON_DAYS = int(os.getenv("HORIZON_DAYS", "14"))
+LABEL_SRC = os.getenv("LABEL_SRC", "buff")                        # 标签用哪个源的价格
+LABEL_PLATFORM = os.getenv("LABEL_PLATFORM", "buff")              # 按哪个平台的费率扣
+BUCKET_SHRINK_K = float(os.getenv("BUCKET_SHRINK_K", "20"))       # 贝叶斯收缩强度
+BUCKET_MIN_N = int(os.getenv("BUCKET_MIN_N", "15"))               # 样本少于此不出信号
+
 # 通知渠道，任选其一填
 FEISHU_WEBHOOK = (os.getenv("FEISHU_WEBHOOK") or "").strip()
 BARK_URL = (os.getenv("BARK_URL") or "").strip()
