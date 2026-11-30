@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# 自测库不入库；正式库要随仓库走（Actions 靠它做持久化）
+data/selftest.db
+data/*.db-wal
+data/*.db-shm

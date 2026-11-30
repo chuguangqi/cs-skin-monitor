@@ -1,0 +1,99 @@
+"""指标计算：只用标准库，避免 Actions 上装一堆依赖。"""
+from datetime import datetime, timedelta, timezone
+
+from . import store
+
+
+def _parse(ts: str) -> datetime:
+    return datetime.fromisoformat(ts)
+
+
+def _pts(conn, item_id: int, src: str, days: int = 60):
+    """[(datetime, price)]，价格优先取在售价，没有则退回求购价。"""
+    out = []
+    for r in store.history(conn, item_id, src, days=days):
+        p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+        if p:
+            out.append((_parse(r["ts"]), float(p), r["sell_cnt"], r["buy_cnt"], r["volume"]))
+    return out
+
+
+def _at_or_before(pts, cutoff):
+    hit = None
+    for p in pts:
+        if p[0] <= cutoff:
+            hit = p
+        else:
+            break
+    return hit
+
+
+def _mean_std(xs):
+    n = len(xs)
+    if n < 2:
+        return (xs[0] if xs else 0.0), 0.0
+    m = sum(xs) / n
+    var = sum((x - m) ** 2 for x in xs) / (n - 1)
+    return m, var ** 0.5
+
+
+def compute(conn, item_id: int, src: str = "steam") -> dict | None:
+    """返回一个标的的核心指标；数据不足返回 None。"""
+    pts = _pts(conn, item_id, src, days=60)
+    if len(pts) < 2:
+        return None
+
+    now = datetime.now(timezone.utc)
+    last_ts, last, sell_cnt, buy_cnt, volume = pts[-1]
+
+    def chg(hours):
+        ref = _at_or_before(pts, now - timedelta(hours=hours))
+        if not ref or not ref[1]:
+            return None
+        return (last / ref[1] - 1) * 100
+
+    window = [p[1] for p in pts if p[0] >= now - timedelta(days=30)]
+    mean, std = _mean_std(window)
+    z = (last - mean) / std if std > 0 else 0.0
+
+    ref24 = _at_or_before(pts, now - timedelta(hours=24))
+    cnt_chg = None
+    if ref24 and ref24[2]:
+        cnt_chg = (sell_cnt / ref24[2] - 1) * 100 if sell_cnt else None
+
+    return {
+        "last": last,
+        "ts": last_ts,
+        "chg_24h": chg(24),
+        "chg_7d": chg(24 * 7),
+        "zscore": z,
+        "mean_30d": mean,
+        "std_30d": std,
+        "sell_cnt": sell_cnt,
+        "buy_cnt": buy_cnt,
+        "cnt_chg_24h": cnt_chg,
+        "volume": volume,
+        "spark": [p[1] for p in pts[-72:]],
+        "points": len(pts),
+    }
+
+
+def breadth(conn, src: str = "steam") -> dict:
+    """市场宽度：比指数更早给出转向信号。"""
+    rows = conn.execute("SELECT id FROM items WHERE active = 1").fetchall()
+    up = down = flat = 0
+    for r in rows:
+        st = compute(conn, r["id"], src)
+        if not st or st["chg_24h"] is None:
+            continue
+        if st["chg_24h"] > 0.5:
+            up += 1
+        elif st["chg_24h"] < -0.5:
+            down += 1
+        else:
+            flat += 1
+    total = up + down + flat
+    return {
+        "up": up, "down": down, "flat": flat, "total": total,
+        "down_ratio": (down / total * 100) if total else 0.0,
+    }
