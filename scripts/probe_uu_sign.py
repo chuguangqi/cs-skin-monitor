@@ -11,6 +11,11 @@
   - code == 0                → 完全打通
 这样在完全不知道真实接口路径的情况下，也能确定签名算法对不对。
 
+**这个策略已经过实测验证**（2026-11-30）：用假 appKey 打
+`/open/v1/api/__sign_probe__`，服务端返回 `{'code': 4001, 'msg': '验签失败'}`，
+而不是 404 —— 说明它先校验签名、后解析路径。因此「路径不存在」这个结果
+本身就等价于「签名通过」。
+
 用法：
     export UU_APP_KEY=xxx
     export UU_APP_SECRET=xxx          # md5 方案需要
@@ -20,7 +25,7 @@
     # 若已知真实接口路径，可直接验证
     python scripts/probe_uu_sign.py --path /open/v1/api/xxx
 
-退出码：0 找到可用方案 / 2 缺凭据 / 3 两种方案都不通 / 4 网络问题
+退出码：0 找到可用方案 / 2 缺凭据 / 3 所有可用方案都不通 / 4 网络问题
 """
 import argparse
 import sys
@@ -107,7 +112,8 @@ def main(argv=None):
         print("  请从文档取一个只读接口，用 --path 重试。")
         return 3
 
-    print("结论：两种签名方案都被拒。请核对：")
+    tried = "/".join(schemes)
+    print(f"结论：试过的方案（{tried}）都被拒。请核对：")
     print("  1) AppKey / Secret 是否与控制台一致（注意首尾空格）")
     print("  2) 本机时间是否准确（服务端容忍 10 分钟）")
     print("  3) 文档是否要求签名字段名用 app_key 而不是 appKey")

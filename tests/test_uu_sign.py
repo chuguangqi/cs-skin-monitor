@@ -69,6 +69,15 @@ class TestClassify(unittest.TestCase):
         self.assertEqual(uu.classify({"code": 1001, "msg": "签名校验失败"}), "sign_bad")
         self.assertEqual(uu.classify({"code": 401, "msg": "invalid sign"}), "sign_bad")
 
+    def test_real_response_from_probe(self):
+        """2026-11-30 实测：假 appKey 打不存在的路径，服务端真实返回这个。
+
+        它不是 404 而是 4001 —— 证明服务端先验签后解析路径，
+        也证明「用假凭据跑探测」不会误判成 sign_ok。
+        """
+        real = {"code": 4001, "msg": "验签失败", "timestamp": 1796028813963}
+        self.assertEqual(uu.classify(real), "sign_bad")
+
     def test_path_error_means_sign_passed(self):
         """路径不存在说明签名已经过了 —— 这是整个探测策略的依据。"""
         self.assertEqual(uu.classify({"code": 404, "msg": "接口不存在"}), "sign_ok")
