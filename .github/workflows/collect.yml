@@ -45,7 +45,23 @@ jobs:
       - name: 安装依赖
         run: pip install -r requirements.txt
 
+      - name: 数据源就绪检查
+        id: ready
+        # BUFF 是数据地基（LABEL_SRC=buff，质量闸门以它为准）。
+        # buff_goods_id 没回填时整轮必红且每小时一封失败邮件——
+        # 不如安静跳过本轮，日志里留 notice 指明怎么回填。
+        run: |
+          n=$(python -c "import json; wl=json.load(open('watchlist.json',encoding='utf-8')); items=wl if isinstance(wl,list) else wl.get('items',[]); print(sum(1 for i in items if i.get('buff_goods_id')))")
+          echo "已回填 buff_goods_id 的标的: ${n}/41"
+          if [ "$n" -eq 0 ]; then
+            echo "::notice::还没有任何 buff_goods_id。在本地登录 buff.163.com 后跑 scripts/setup_buff.py --write-env 回填，push 后自动开始采集。"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 采集 + 分析 + 出报告
+        if: steps.ready.outputs.ready == 'true'
         env:
           TZ: Asia/Shanghai
           BUFF_COOKIE: ${{ secrets.BUFF_COOKIE }}
@@ -72,7 +88,11 @@ jobs:
           QUIET_TO: "8"
           # Steam 是全链路最贵的一环（20 次/分、1000 次/天），只采核心标的；
           # 其余标的的价格由 BUFF 提供，两平台价差仍能算。
-          STEAM_LIMIT: "15"
+          # 2026-11-30 实测：GitHub Actions 的数据中心出口 IP 被 Steam 市场
+          # 风控整段拒绝（15 个标的连续 429，ok=0），每轮白等 8 分钟。
+          # 改 0=不采，Steam 价格由本地 --fetch 有家宽 IP 时补；
+          # 若哪天换出口能通，把数值改回 15 即可。
+          STEAM_LIMIT: "0"
           HORIZON_DAYS: "14"
           LABEL_SRC: "buff"
           DRY_RUN: "0"
@@ -85,6 +105,7 @@ jobs:
         run: python -m collector.run --maintain
 
       - name: 回写数据
+        if: steps.ready.outputs.ready == 'true'
         id: commit
         run: |
           git config user.name  "github-actions[bot]"
