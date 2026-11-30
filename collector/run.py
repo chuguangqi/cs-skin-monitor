@@ -7,8 +7,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import (config, cross_section, dataset, ev, indicators, notify, report,
-               rules, scalp, smallcap, store)
+from . import (config, cross_section, dataset, ev, indicators, notify, rental,
+               report, rules, scalp, smallcap, store)
 from .cross_section import DEFAULT_WEIGHTS, SIGNAL_CN
 from .forecast import labels as labelmod
 from .rules import Signal
@@ -859,6 +859,59 @@ def cmd_scalp(args):
     return 0
 
 
+def cmd_rental(args):
+    """租赁底仓：真实年化多少、网传的 40-60% 错在哪、池内哪些适合出租。"""
+    params = dict(rate_pct=rental.DAILY_RATE_PCT, occupancy=rental.OCCUPANCY,
+                  fee=rental.PLATFORM_FEE)
+    apr = rental.annualized_pct(**params)
+    naive = rental.naive_annualized_pct(params["rate_pct"])
+    print(f"[rental] 参数：日租金率 {params['rate_pct']:.2f}%｜出租率 "
+          f"{params['occupancy'] * 100:.0f}%｜平台分成 {params['fee'] * 100:.0f}%"
+          f"（环境变量 RENT_DAILY_RATE_PCT / RENT_OCCUPANCY / RENT_PLATFORM_FEE 可覆盖）")
+    print(f"[rental] 真实年化 ≈ {apr:.2f}%；网传算法（日租金率 × 365）给 "
+          f"{naive:.2f}%，它隐含出租率 100%、分成 0%——差的就是这两项")
+    cmp_ev_bps = None
+    with store.connect() as conn:
+        items = store.active_items(conn)
+        try:
+            ev_res = ev.build(conn, src=config.LABEL_SRC,
+                              platform=config.LABEL_PLATFORM,
+                              horizon=config.HORIZON_DAYS, items=items)
+            st = ev_res.get("stats") or []
+            # 跑满锚点才用门槛值（那是历史验证过的期望）；没跑满时用便宜桶的
+            # 参考值，并在对照结论里注明样本不足。
+            cmp_ev_bps = ev.GATE_BPS if ev_res.get("ok") else (st[-1]["bps_day"] if st else None)
+        except Exception as e:                           # noqa: BLE001
+            print(f"[rental] 波段期望读不出来（{e}），只对比出租一侧")
+        rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
+                                    platform=config.LABEL_PLATFORM, items=items)
+    cmp_res = rental.rent_vs_ev(apr, cmp_ev_bps, days=config.HORIZON_DAYS)
+    if cmp_ev_bps is None:
+        print(f"[rental] 同尺度对照（{cmp_res['days']} 天）：出租 "
+              f"{cmp_res['rent_pct']:.2f}%｜波段期望暂无样本（需采集满 6 个锚点）")
+    else:
+        print(f"[rental] 同尺度对照（{cmp_res['days']} 天）：出租 {cmp_res['rent_pct']:.2f}%"
+              f"｜波段期望 {cmp_res['ev_pct']:.2f}% → {cmp_res['note']}")
+
+    rows = rk.get("rows") or []
+    if not rows:
+        print("[rental] 库内还没有可用报价，池内逐标的出租账等采集跑起来后自动出现；"
+              "上面的年化口径不依赖数据")
+        return 0
+    smallcap.annotate(rows)
+    plan_rows = rental.plan(rows, horizon=config.HORIZON_DAYS, **params)
+    print(f"[rental] 池内 {plan_rows['n']} 个标的的出租账（按当日卖一价计）：")
+    for r in plan_rows["rows"]:
+        if r["daily_rent"] is None:
+            continue
+        g = r["grade"] or "波动未知"
+        # 日租用三位小数：¥2 的箱子日租 0.002 元，两位会显示成 ¥0.00，
+        # 看起来像「租不到钱」，实际数字是对的
+        print(f"  {r['name']:<24} ¥{r['price']:>9,.2f}｜日租 ¥{r['daily_rent']:.3f}"
+              f"｜30 天到手 ¥{r['monthly_income']:.2f}｜{g}")
+    return 0
+
+
 def cmd_maintain(args):
     """长期运行体检：默认只看不删。
 
@@ -949,6 +1002,8 @@ def main(argv=None):
                    help="--scalp 用：真实报价文件，用来算买一卖一价差分布")
     p.add_argument("--ev", action="store_true",
                    help="统一期望值排序：把「便宜」换算成 bp/天，含 15% 年化门槛")
+    p.add_argument("--rental", action="store_true",
+                   help="租赁底仓：真实年化、网传数字错在哪、池内哪些适合出租")
     p.add_argument("--buckets", type=int, default=3,
                    help="EV 分桶数（默认 3：贵/中间/便宜）")
     p.add_argument("--budget", type=float, default=None, metavar="元",
@@ -998,6 +1053,8 @@ def main(argv=None):
         return cmd_scalp(args)
     if args.ev:
         return cmd_ev(args)
+    if args.rental:
+        return cmd_rental(args)
     if args.fetch:
         return cmd_fetch(args)
 

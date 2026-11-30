@@ -165,9 +165,9 @@
 </style></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
-    <div class="stamp">页面 2026-11-30 22:26 · 数据 还没有成功采集过数据</div>
+    <div class="stamp">页面 2026-11-30 22:35 · 数据 还没有成功采集过数据</div>
   </div>
-  <nav class="jump"><a href="#sig-strong">强信号</a><a href="#rank">最便宜</a><a href="#ev">期望值</a><a href="#prices">全池价格</a><a href="#arb">比价</a><a href="#sig-all">全部信号</a></nav>
+  <nav class="jump"><a href="#sig-strong">强信号</a><a href="#rank">最便宜</a><a href="#ev">期望值</a><a href="#rental">租赁</a><a href="#prices">全池价格</a><a href="#arb">比价</a><a href="#sig-all">全部信号</a></nav>
   <div class="banner bad"><b>还没有成功采集过数据</b>。标的池里 24 个标的都还没有 <code>buff_goods_id</code>，BUFF 采集器会整批跳过、一行报价都拿不到。先跑 <code>scripts/resolve_buff_ids.py</code> 回填（本地需配 <code>BUFF_COOKIE</code>），再等一轮 Actions。</div>
   <div class="lead">
     <div class="box">
@@ -206,6 +206,8 @@
   <p class='muted empty'>暂无可比较的报价。横截面需要同一时点上至少两个标的的卖一价与买一价；库里没有满足条件的数据时这里为空。</p><p class="hint">摩擦口径：本页所有「摩擦」（买卖价差 + 双边手续费）都按<b>「买入付卖一价、当场按买一价成交」</b>算，即砸盘出场，是保底口径；若能挂单等到买家，单程只剩费率 1.5%，门槛降到约 1.5%——但同时排在你前面的卖家也有几十个，卖不卖得掉是另一个问题。</p>
 
   <h2 id="ev">期望值：值不值得占 14 天资金 <span class="n">（门槛 4.1 bp/天 ≈ 15% 年化）</span></h2><p class="hint">bp = 万分之一。这一节把「便宜」换算成<b>扣完手续费后每天赚几个基点</b>，所以能和租赁、事件其它玩法放在同一把尺子上比。低于门槛意味着：这笔钱占 14 天，还不如躺在余额里。</p><p class="muted empty">还没有任何 14 天标签，先让采集跑满两个窗口。这一节要等采集跑满 6 个锚点（约 84 天）才有意义——14 天标签要等真过完 14 天，补不出来。</p>
+
+  <h2 id="rental">租赁底仓：不赌方向的时间钱 <span class="n">（真实年化 13.1%｜网传算法给 36.5%）</span></h2><p class="hint">网传「年化 40-60%」的算法是<b>日租金率 × 365</b>，隐含出租率 100%、平台分成 0%——两个都不成立。真实年化 = 日租金率 0.10% × 出租率 40% × (1 − 分成 10%) × 365 ≈ 13.1%。参数按量级估的（未实测行情），环境变量 RENT_DAILY_RATE_PCT / RENT_OCCUPANCY / RENT_PLATFORM_FEE 可覆盖。租出去的东西在求租人账号里，归还前卖不掉——出租降低流动性，适合本来就打算长持的标的；等信号出场的高波动标的别租。</p><p class="muted empty">池内还没有可用报价，逐标的出租账等采集跑起来后自动出现；上面的年化口径不依赖数据。</p>
 
   <h2 id="prices">全池价格 <span class="n">（24 个标的）</span></h2>
   <div class="tw"><table>

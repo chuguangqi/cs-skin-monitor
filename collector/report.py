@@ -10,7 +10,7 @@ import html
 from datetime import datetime, timezone
 
 from . import (compare, config, cross_section, ev, fees, icons, indicators,
-               smallcap, store)
+               rental, smallcap, store)
 
 LEVEL_CN = {"strong": "强", "notice": "提示", "watch": "观察"}
 
@@ -316,6 +316,57 @@ def _budget_section(res, plan, budget: float, limit: int = 10) -> str:
   回本要涨，≥1 才谈得上「等得到」。<br>{html.escape(note)}</p>"""
 
 
+def _rental_section(rows, horizon: int = 14, limit: int = 40) -> str:
+    """租赁底仓：年化口径常驻（它不依赖数据），池内有价时逐标的出租账。
+
+    这节和期望值那节共用一把尺子（bp/天 / 同周期收益），但答案互补：
+    EV 问「占 14 天资金赌方向值不值」，租赁问「不赌方向能收多少时间钱」。
+    """
+    res = rental.plan(rows, horizon=horizon)
+    head = (f'<h2 id="rental">租赁底仓：不赌方向的时间钱 '
+            f'<span class="n">（真实年化 {res["apr_pct"]:.1f}%｜'
+            f'网传算法给 {res["naive_apr_pct"]:.1f}%）</span></h2>')
+    hint = (f'<p class="hint">网传「年化 40-60%」的算法是<b>日租金率 × 365</b>，'
+            f'隐含出租率 100%、平台分成 0%——两个都不成立。'
+            f'真实年化 = 日租金率 {res["params"]["daily_rate_pct"]:.2f}% × '
+            f'出租率 {res["params"]["occupancy"] * 100:.0f}% × '
+            f'(1 − 分成 {res["params"]["fee"] * 100:.0f}%) × 365 ≈ '
+            f'{res["apr_pct"]:.1f}%。'
+            f'参数按量级估的（未实测行情），环境变量 RENT_DAILY_RATE_PCT / '
+            f'RENT_OCCUPANCY / RENT_PLATFORM_FEE 可覆盖。'
+            f'租出去的东西在求租人账号里，归还前卖不掉——出租降低流动性，'
+            f'适合本来就打算长持的标的；等信号出场的高波动标的别租。</p>')
+    if not res["rows"]:
+        return (head + hint +
+                '<p class="muted empty">池内还没有可用报价，逐标的出租账'
+                '等采集跑起来后自动出现；上面的年化口径不依赖数据。</p>')
+    trs = []
+    for r in res["rows"][:limit]:
+        if r["daily_rent"] is None:
+            continue
+        g = (html.escape(r["grade"]) if r["grade"] else
+             '<span class="muted">波动未知</span>')
+        trs.append(f"""
+        <tr>
+          <td class="name" data-label="">{html.escape(r['name'] or '')}
+            <span class="sub">{html.escape(r['category'] or '')}</span></td>
+          {_td("现价", f"¥{r['price']:,.2f}", 'num')}
+          {_td("日租", f"¥{r['daily_rent']:.3f}", 'num')}
+          {_td("30 天到手", f"¥{r['monthly_income']:.2f}", 'num')}
+          {_td("判定", g, '')}
+        </tr>""")
+    if not trs:
+        return (head + hint +
+                '<p class="muted empty">池内标的都缺有效价格，出租账算不出来。</p>')
+    return f"""{head}{hint}
+  <div class="tw"><table>
+    <thead><tr><th scope="col">标的</th><th scope="col" class="num">现价</th>
+    <th scope="col" class="num">日租</th><th scope="col" class="num">30 天到手</th>
+    <th scope="col">判定</th></tr></thead>
+    <tbody>{''.join(trs)}</tbody>
+  </table></div>"""
+
+
 def _freshness(conn) -> dict:
     """数据新鲜度。没有这段，「没消息」和「没情况」在用户眼里完全一样。"""
     last = store.last_ok_fetch(conn)
@@ -434,6 +485,11 @@ def build(conn) -> str:
                       horizon=config.HORIZON_DAYS, items=items)
     ev_html = _ev_section(ev_res)
 
+    # 租赁和横截面共用一份池内报价（px / cost / vol_14d），
+    # smallcap.annotate 顺手把 14 天常规波动补上，grade 才有的比。
+    rental_html = _rental_section(
+        smallcap.annotate(list(rk.get("rows") or [])), horizon=config.HORIZON_DAYS)
+
     # 配置了预算才出这一节。默认 0 表示「不筛」，不是「预算为零」——
     # 否则每个没填预算的部署都会看到一句「买不起任何一件」。
     budget = config.BUDGET_CNY
@@ -460,6 +516,8 @@ def build(conn) -> str:
     jumps = [("#sig-strong", "强信号"), ("#rank", "最便宜")]
     if 'id="ev"' in ev_html:
         jumps.append(("#ev", "期望值"))
+    # 租赁节常驻（年化口径不依赖数据），锚点永远有效
+    jumps.append(("#rental", "租赁"))
     if 'id="budget"' in budget_html:
         jumps.append(("#budget", "小资金"))
     jumps += [("#prices", "全池价格"), ("#arb", "比价"), ("#sig-all", "全部信号")]
@@ -673,6 +731,8 @@ def build(conn) -> str:
   {rank_html}
 
   {ev_html}
+
+  {rental_html}
 
   <h2 id="prices">全池价格 <span class="n">（{len(items)} 个标的）</span></h2>
   <div class="tw"><table>
