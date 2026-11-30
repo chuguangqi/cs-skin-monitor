@@ -82,6 +82,8 @@
   .rkno { display:none; color:var(--accent); font-weight:600; margin-right:4px; }
   .rk-top { background:#f8fbff; }
   .tag.warn { background:#fff4e6; color:#a8560b; }
+  /* 「翻得过」用冷色，跟红色系的告警区分开：它不是警示，是一个通过的门槛 */
+  .tag.ok { background:#e3fafc; color:#0b7285; }
   .route { font-size:12px; white-space:nowrap; }
   .route .arrow { color:var(--muted); margin:0 5px; }
   .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px;
@@ -140,19 +142,19 @@
 </style></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
-    <div class="stamp">更新于 2026-11-30 17:42 · 刚刚</div>
+    <div class="stamp">更新于 2026-11-30 18:07 · 刚刚</div>
   </div>
   <div class="banner warn">⚠️ 当前为自测合成数据，仅用于验证链路，不是真实行情。真实数据在 Actions 跑完 --fetch 后覆盖本页。</div>
   <div class="lead">
     <div class="box">
       <div class="k">今日相对最便宜</div>
-      <div class="v">AWP | 永恒之枪</div>
-      <div class="s">77.9 分 6.4pt 摩擦</div>
+      <div class="v">裂空武器箱</div>
+      <div class="s">82.3 分 6.3pt 摩擦</div>
     </div>
     <div class="box">
       <div class="k">强信号</div>
       <div class="v">3 条</div>
-      <div class="s">最近 11-30 09:42</div>
+      <div class="s">最近 11-30 10:06</div>
     </div>
     <div class="box">
       <div class="k">数据时效</div>
@@ -160,22 +162,143 @@
       <div class="s">阈值 3 小时</div>
     </div>
   </div>
+  <h2 id="budget">小资金视角：¥300 能买什么 <span class="n">（买得起 29 个 / 全池 40 个）</span></h2>
+  <div class="tw"><table>
+    <thead><tr><th>标的</th><th class="num">单价</th><th class="num">可买</th>
+    <th class="num">回本要涨</th><th class="num">14 天常规波动</th>
+    <th class="num">倍数</th><th>判定</th></tr></thead>
+    <tbody>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#1</span>裂空武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num" data-label="单价">¥2.22</td>
+          <td class="num" data-label="可买">135 注</td>
+          <td class="num" data-label="回本要涨">6.73%</td>
+          <td class="num" data-label="14 天常规波动">6.24%</td>
+          <td class="num" data-label="倍数">0.93</td>
+          <td data-label="判定"><span class='tag warn'>翻不过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#2</span>AWP | 永恒之枪
+            <span class="sub">狙击枪</span></td>
+          <td class="num" data-label="单价">¥8.48</td>
+          <td class="num" data-label="可买">35 注</td>
+          <td class="num" data-label="回本要涨">6.80%</td>
+          <td class="num" data-label="14 天常规波动">6.74%</td>
+          <td class="num" data-label="倍数">0.99</td>
+          <td data-label="判定"><span class='tag warn'>翻不过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#3</span>反冲武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num" data-label="单价">¥2.77</td>
+          <td class="num" data-label="可买">108 注</td>
+          <td class="num" data-label="回本要涨">6.54%</td>
+          <td class="num" data-label="14 天常规波动">6.64%</td>
+          <td class="num" data-label="倍数">1.02</td>
+          <td data-label="判定"><span class='tag ok'>翻得过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#4</span>M4A4 | 咆哮
+            <span class="sub">步枪</span></td>
+          <td class="num" data-label="单价">¥71.80</td>
+          <td class="num" data-label="可买">4 注</td>
+          <td class="num" data-label="回本要涨">6.86%</td>
+          <td class="num" data-label="14 天常规波动">6.57%</td>
+          <td class="num" data-label="倍数">0.96</td>
+          <td data-label="判定"><span class='tag warn'>翻不过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#5</span>棱彩2号武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num" data-label="单价">¥2.19</td>
+          <td class="num" data-label="可买">136 注</td>
+          <td class="num" data-label="回本要涨">6.83%</td>
+          <td class="num" data-label="14 天常规波动">7.09%</td>
+          <td class="num" data-label="倍数">1.04</td>
+          <td data-label="判定"><span class='tag ok'>翻得过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#6</span>M4A1-S | 印花集
+            <span class="sub">步枪</span></td>
+          <td class="num" data-label="单价">¥178.96</td>
+          <td class="num" data-label="可买">1 注</td>
+          <td class="num" data-label="回本要涨">6.87%</td>
+          <td class="num" data-label="14 天常规波动">5.44%</td>
+          <td class="num" data-label="倍数">0.79</td>
+          <td data-label="判定"><span class='tag warn'>翻不过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#7</span>英勇大行动武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num" data-label="单价">¥20.20</td>
+          <td class="num" data-label="可买">14 注</td>
+          <td class="num" data-label="回本要涨">6.88%</td>
+          <td class="num" data-label="14 天常规波动">6.40%</td>
+          <td class="num" data-label="倍数">0.93</td>
+          <td data-label="判定"><span class='tag warn'>翻不过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#8</span>命悬一线武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num" data-label="单价">¥3.88</td>
+          <td class="num" data-label="可买">77 注</td>
+          <td class="num" data-label="回本要涨">7.18%</td>
+          <td class="num" data-label="14 天常规波动">6.61%</td>
+          <td class="num" data-label="倍数">0.92</td>
+          <td data-label="判定"><span class='tag warn'>翻不过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#9</span>千瓦武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num" data-label="单价">¥3.87</td>
+          <td class="num" data-label="可买">77 注</td>
+          <td class="num" data-label="回本要涨">6.91%</td>
+          <td class="num" data-label="14 天常规波动">8.96%</td>
+          <td class="num" data-label="倍数">1.30</td>
+          <td data-label="判定"><span class='tag ok'>翻得过</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">
+            <span class="rkno">#10</span>P250 | 回见
+            <span class="sub">手枪</span></td>
+          <td class="num" data-label="单价">¥37.81</td>
+          <td class="num" data-label="可买">7 注</td>
+          <td class="num" data-label="回本要涨">6.87%</td>
+          <td class="num" data-label="14 天常规波动">6.28%</td>
+          <td class="num" data-label="倍数">0.91</td>
+          <td data-label="判定"><span class='tag warn'>翻不过</span></td>
+        </tr></tbody>
+  </table></div>
+  <p class="hint">买得起的 29 个里，10 个的 14 天常规波动能覆盖回本门槛；最高是 反冲武器箱（1.02 倍：要涨 6.54%，常规波动 6.64%）。<br>
+  「回本要涨」不是摩擦本身：摩擦是「现在卖掉亏成本的比例」，价格要乘 1/(1−摩擦)
+  才回到成本，所以 6.43 个点的摩擦对应 6.87% 的涨幅。「倍数」= 14 天常规波动 ÷
+  回本要涨，≥1 才谈得上「等得到」。<br>按 135 注（¥2.22 × 135）算，涨满一个标准差仍然净亏 ¥1.35——常规波动盖不住摩擦，这一注的期望是负的，占用 7 天冷却 + 一个观察窗口。同期余额宝按 1.5% 年化、¥300 放 14 天约 ¥0.17</p>
 
   <div class="cards">
-    <div class="card"><div class="k">上涨</div><div class="v up">9</div></div>
-    <div class="card"><div class="k">下跌</div><div class="v down">14</div></div>
-    <div class="card"><div class="k">持平</div><div class="v">1</div></div>
-    <div class="card"><div class="k">下跌占比</div><div class="v">58%</div></div>
-    <div class="card"><div class="k">可比标的</div><div class="v">24</div></div>
+    <div class="card"><div class="k">上涨</div><div class="v up">16</div></div>
+    <div class="card"><div class="k">下跌</div><div class="v down">13</div></div>
+    <div class="card"><div class="k">持平</div><div class="v">11</div></div>
+    <div class="card"><div class="k">下跌占比</div><div class="v">32%</div></div>
+    <div class="card"><div class="k">可比标的</div><div class="v">40</div></div>
     <div class="card"><div class="k">扣费后有机会</div><div class="v arb-ok">2</div></div>
     <div class="card"><div class="k">最佳挂刀</div><div class="v">71.3 折</div></div>
-    <div class="card"><div class="k">数据库</div><div class="v">3.05M</div></div>
+    <div class="card"><div class="k">数据库</div><div class="v">5.04M</div></div>
   </div>
 
-  <h2 id="sig-strong">强信号 <span class="n">（只列 strong，共 3 条 / 近期 8 条）</span></h2>
-  <ul class="sig"><li><span class='lv strong'>强</span><span class='stime'>11-30 09:42</span>AK-47 | 红线 24 小时跌 10.5%，现价 ¥1605.31</li><li><span class='lv strong'>强</span><span class='stime'>11-30 09:42</span>AK-47 | 红线 持仓浮亏 -15.5%（成本 ¥1900.54，现价 ¥1605.31）</li><li><span class='lv strong'>强</span><span class='stime'>11-30 09:42</span>AK-47 | 二西莫夫 7 天涨 38.5% 且在售量降 61%，疑似扫货</li></ul>
+  <h2 id="sig-strong">强信号 <span class="n">（只列 strong，共 3 条 / 近期 9 条）</span></h2>
+  <ul class="sig"><li><span class='lv strong'>强</span><span class='stime'>11-30 10:06</span>AK-47 | 红线 24 小时跌 11.6%，现价 ¥81.11</li><li><span class='lv strong'>强</span><span class='stime'>11-30 10:06</span>AK-47 | 红线 持仓浮亏 -15.5%（成本 ¥96.03，现价 ¥81.11）</li><li><span class='lv strong'>强</span><span class='stime'>11-30 10:06</span>AK-47 | 二西莫夫 7 天涨 34.6% 且在售量降 61%，疑似扫货</li></ul>
 
-  <h2 id="rank">今日横截面：谁相对最便宜 <span class="n">（前 12 名 / 池 24 个）</span></h2>
+  <h2 id="rank">今日横截面：谁相对最便宜 <span class="n">（前 12 名 / 池 40 个）</span></h2>
   
   <div class="tw"><table>
     <thead><tr><th class="num">#</th><th>标的</th><th class="num">综合分</th>
@@ -185,116 +308,116 @@
         <tr class="rk-top">
           <td class="num rk-n" data-label="#">1</td>
           <td class="name" data-label="">
-            <span class="rkno">#1</span>AWP | 永恒之枪
-            <span class="sub">狙击枪</span></td>
-          <td class="num rk-score" data-label="综合分">77.9</td>
-          <td class="num" data-label="现价">¥1,014.50</td>
+            <span class="rkno">#1</span>裂空武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score" data-label="综合分">82.3</td>
+          <td class="num" data-label="现价">¥2.22</td>
           <td class="num" data-label="60 日分位">2%</td>
-          <td class="num" data-label="相对板块">-38.9%</td>
-          <td class="num" data-label="买/卖">0.28</td>
-          <td class="num" data-label="摩擦">6.43pt</td>
+          <td class="num" data-label="相对板块">-34.8%</td>
+          <td class="num" data-label="买/卖">0.30</td>
+          <td class="num" data-label="摩擦">6.31pt</td>
           <td data-label="标记"><span class='tag warn'>还在跌</span> </td>
         </tr>
         <tr class="rk-top">
           <td class="num rk-n" data-label="#">2</td>
           <td class="name" data-label="">
-            <span class="rkno">#2</span>AK-47 | 红线
-            <span class="sub">步枪</span></td>
-          <td class="num rk-score" data-label="综合分">68.8</td>
-          <td class="num" data-label="现价">¥1,653.47</td>
+            <span class="rkno">#2</span>AWP | 永恒之枪
+            <span class="sub">狙击枪</span></td>
+          <td class="num rk-score" data-label="综合分">79.8</td>
+          <td class="num" data-label="现价">¥8.48</td>
           <td class="num" data-label="60 日分位">2%</td>
-          <td class="num" data-label="相对板块">-59.9%</td>
-          <td class="num" data-label="买/卖">0.30</td>
-          <td class="num" data-label="摩擦">6.42pt</td>
+          <td class="num" data-label="相对板块">-45.1%</td>
+          <td class="num" data-label="买/卖">0.28</td>
+          <td class="num" data-label="摩擦">6.37pt</td>
           <td data-label="标记"><span class='tag warn'>还在跌</span> </td>
         </tr>
         <tr class="rk-top">
           <td class="num rk-n" data-label="#">3</td>
           <td class="name" data-label="">
-            <span class="rkno">#3</span>裂空武器箱
+            <span class="rkno">#3</span>反冲武器箱
             <span class="sub">箱子</span></td>
-          <td class="num rk-score" data-label="综合分">68.8</td>
-          <td class="num" data-label="现价">¥1,495.06</td>
-          <td class="num" data-label="60 日分位">2%</td>
-          <td class="num" data-label="相对板块">-32.7%</td>
+          <td class="num rk-score" data-label="综合分">74.4</td>
+          <td class="num" data-label="现价">¥2.77</td>
+          <td class="num" data-label="60 日分位">39%</td>
+          <td class="num" data-label="相对板块">-12.3%</td>
           <td class="num" data-label="买/卖">0.30</td>
-          <td class="num" data-label="摩擦">6.43pt</td>
-          <td data-label="标记"><span class='tag warn'>还在跌</span> </td>
+          <td class="num" data-label="摩擦">6.14pt</td>
+          <td data-label="标记"><span class="muted">—</span></td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">4</td>
           <td class="name" data-label="">
-            <span class="rkno">#4</span>M4A1-S | 印花集
+            <span class="rkno">#4</span>M4A4 | 咆哮
             <span class="sub">步枪</span></td>
-          <td class="num rk-score" data-label="综合分">67.9</td>
-          <td class="num" data-label="现价">¥9,388.26</td>
-          <td class="num" data-label="60 日分位">85%</td>
-          <td class="num" data-label="相对板块">-7.6%</td>
+          <td class="num rk-score" data-label="综合分">72.3</td>
+          <td class="num" data-label="现价">¥71.80</td>
+          <td class="num" data-label="60 日分位">2%</td>
+          <td class="num" data-label="相对板块">-42.4%</td>
           <td class="num" data-label="买/卖">0.30</td>
           <td class="num" data-label="摩擦">6.42pt</td>
-          <td data-label="标记"><span class="muted">—</span></td>
+          <td data-label="标记"><span class='tag warn'>还在跌</span> </td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">5</td>
           <td class="name" data-label="">
-            <span class="rkno">#5</span>命悬一线武器箱
+            <span class="rkno">#5</span>棱彩2号武器箱
             <span class="sub">箱子</span></td>
-          <td class="num rk-score" data-label="综合分">67.5</td>
-          <td class="num" data-label="现价">¥1,660.84</td>
-          <td class="num" data-label="60 日分位">5%</td>
-          <td class="num" data-label="相对板块">-42.4%</td>
+          <td class="num rk-score" data-label="综合分">69.0</td>
+          <td class="num" data-label="现价">¥2.19</td>
+          <td class="num" data-label="60 日分位">2%</td>
+          <td class="num" data-label="相对板块">-28.4%</td>
           <td class="num" data-label="买/卖">0.30</td>
-          <td class="num" data-label="摩擦">6.43pt</td>
+          <td class="num" data-label="摩擦">6.39pt</td>
           <td data-label="标记"><span class='tag warn'>还在跌</span> </td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">6</td>
           <td class="name" data-label="">
-            <span class="rkno">#6</span>M4A4 | 咆哮
-            <span class="sub">步枪</span></td>
-          <td class="num rk-score" data-label="综合分">65.8</td>
-          <td class="num" data-label="现价">¥1,800.67</td>
-          <td class="num" data-label="60 日分位">5%</td>
-          <td class="num" data-label="相对板块">-36.6%</td>
+            <span class="rkno">#6</span>英勇大行动武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score" data-label="综合分">62.7</td>
+          <td class="num" data-label="现价">¥20.20</td>
+          <td class="num" data-label="60 日分位">39%</td>
+          <td class="num" data-label="相对板块">-13.5%</td>
           <td class="num" data-label="买/卖">0.30</td>
-          <td class="num" data-label="摩擦">6.42pt</td>
-          <td data-label="标记"><span class='tag warn'>还在跌</span> </td>
+          <td class="num" data-label="摩擦">6.44pt</td>
+          <td data-label="标记"><span class='tag warn'>摩擦重</span> </td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">7</td>
           <td class="name" data-label="">
-            <span class="rkno">#7</span>千瓦武器箱
-            <span class="sub">箱子</span></td>
-          <td class="num rk-score" data-label="综合分">63.3</td>
-          <td class="num" data-label="现价">¥1,391.94</td>
-          <td class="num" data-label="60 日分位">98%</td>
-          <td class="num" data-label="相对板块">+6.9%</td>
+            <span class="rkno">#7</span>M4A1-S | 印花集
+            <span class="sub">步枪</span></td>
+          <td class="num rk-score" data-label="综合分">61.2</td>
+          <td class="num" data-label="现价">¥178.96</td>
+          <td class="num" data-label="60 日分位">97%</td>
+          <td class="num" data-label="相对板块">+0.0%</td>
           <td class="num" data-label="买/卖">0.30</td>
-          <td class="num" data-label="摩擦">6.42pt</td>
+          <td class="num" data-label="摩擦">6.43pt</td>
           <td data-label="标记"><span class="muted">—</span></td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">8</td>
           <td class="name" data-label="">
-            <span class="rkno">#8</span>P250 | 回见
-            <span class="sub">手枪</span></td>
-          <td class="num rk-score" data-label="综合分">61.7</td>
-          <td class="num" data-label="现价">¥1,969.39</td>
-          <td class="num" data-label="60 日分位">3%</td>
-          <td class="num" data-label="相对板块">-30.5%</td>
+            <span class="rkno">#8</span>AK-47 | 板岩
+            <span class="sub">步枪</span></td>
+          <td class="num rk-score" data-label="综合分">61.0</td>
+          <td class="num" data-label="现价">¥2,621.13</td>
+          <td class="num" data-label="60 日分位">2%</td>
+          <td class="num" data-label="相对板块">-31.4%</td>
           <td class="num" data-label="买/卖">0.30</td>
-          <td class="num" data-label="摩擦">6.42pt</td>
+          <td class="num" data-label="摩擦">6.43pt</td>
           <td data-label="标记"><span class='tag warn'>还在跌</span> </td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">9</td>
           <td class="name" data-label="">
-            <span class="rkno">#9</span>反冲武器箱
-            <span class="sub">箱子</span></td>
-          <td class="num rk-score" data-label="综合分">60.4</td>
-          <td class="num" data-label="现价">¥1,581.30</td>
-          <td class="num" data-label="60 日分位">57%</td>
-          <td class="num" data-label="相对板块">+1.5%</td>
+            <span class="rkno">#9</span>AK-47 | 二西莫夫
+            <span class="sub">步枪</span></td>
+          <td class="num rk-score" data-label="综合分">60.2</td>
+          <td class="num" data-label="现价">¥24.61</td>
+          <td class="num" data-label="60 日分位">98%</td>
+          <td class="num" data-label="相对板块">+10.2%</td>
           <td class="num" data-label="买/卖">0.30</td>
           <td class="num" data-label="摩擦">6.42pt</td>
           <td data-label="标记"><span class="muted">—</span></td>
@@ -302,38 +425,38 @@
         <tr class="">
           <td class="num rk-n" data-label="#">10</td>
           <td class="name" data-label="">
-            <span class="rkno">#10</span>沙鹰 | 印花集
-            <span class="sub">手枪</span></td>
-          <td class="num rk-score" data-label="综合分">60.4</td>
-          <td class="num" data-label="现价">¥5,558.03</td>
-          <td class="num" data-label="60 日分位">30%</td>
-          <td class="num" data-label="相对板块">-13.0%</td>
-          <td class="num" data-label="买/卖">0.30</td>
+            <span class="rkno">#10</span>M4A4 | 龙王
+            <span class="sub">步枪</span></td>
+          <td class="num rk-score" data-label="综合分">60.2</td>
+          <td class="num" data-label="现价">¥570.73</td>
+          <td class="num" data-label="60 日分位">7%</td>
+          <td class="num" data-label="相对板块">-28.3%</td>
+          <td class="num" data-label="买/卖">0.28</td>
           <td class="num" data-label="摩擦">6.42pt</td>
           <td data-label="标记"><span class="muted">—</span></td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">11</td>
           <td class="name" data-label="">
-            <span class="rkno">#11</span>AWP | 二西莫夫
-            <span class="sub">狙击枪</span></td>
-          <td class="num rk-score" data-label="综合分">55.8</td>
-          <td class="num" data-label="现价">¥1,012.62</td>
-          <td class="num" data-label="60 日分位">90%</td>
-          <td class="num" data-label="相对板块">+0.0%</td>
-          <td class="num" data-label="买/卖">0.30</td>
-          <td class="num" data-label="摩擦">6.42pt</td>
-          <td data-label="标记"><span class="muted">—</span></td>
+            <span class="rkno">#11</span>蛇噬武器箱
+            <span class="sub">箱子</span></td>
+          <td class="num rk-score" data-label="综合分">59.2</td>
+          <td class="num" data-label="现价">¥1.30</td>
+          <td class="num" data-label="60 日分位">5%</td>
+          <td class="num" data-label="相对板块">-34.7%</td>
+          <td class="num" data-label="买/卖">0.29</td>
+          <td class="num" data-label="摩擦">6.92pt</td>
+          <td data-label="标记"><span class='tag warn'>还在跌</span> <span class='tag warn'>摩擦重</span> </td>
         </tr>
         <tr class="">
           <td class="num rk-n" data-label="#">12</td>
           <td class="name" data-label="">
-            <span class="rkno">#12</span>英勇大行动武器箱
-            <span class="sub">箱子</span></td>
-          <td class="num rk-score" data-label="综合分">55.8</td>
-          <td class="num" data-label="现价">¥8,889.20</td>
-          <td class="num" data-label="60 日分位">59%</td>
-          <td class="num" data-label="相对板块">+0.0%</td>
+            <span class="rkno">#12</span>AWP | 二西莫夫
+            <span class="sub">狙击枪</span></td>
+          <td class="num rk-score" data-label="综合分">59.0</td>
+          <td class="num" data-label="现价">¥11.99</td>
+          <td class="num" data-label="60 日分位">98%</td>
+          <td class="num" data-label="相对板块">-6.6%</td>
           <td class="num" data-label="买/卖">0.30</td>
           <td class="num" data-label="摩擦">6.42pt</td>
           <td data-label="标记"><span class="muted">—</span></td>
@@ -343,228 +466,372 @@
   板块内相对（比同板块多跌多少）、买盘压力（求购/在售）、挂单收缩、跨平台折价、低摩擦。
   等权是刻意的——一个时点几十条观测拟合不出可信权重，等权至少让每一分都能追到来源。
   <br><b>这是同一时点的相对便宜程度，不是涨跌预测。</b>价格便宜可以更便宜；
-  「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。<br>今日无区分力、已退出加权的信号：低摩擦（全池取值几乎相同）。</p>
+  「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。</p>
 
-  <h2 id="prices">全池价格 <span class="n">（24 个标的）</span></h2>
+  <h2 id="prices">全池价格 <span class="n">（40 个标的）</span></h2>
   <div class="tw"><table>
     <thead><tr><th>标的</th><th class="num">现价</th><th class="num">24h</th>
     <th class="num">7d</th><th class="num">z-score</th><th class="num">在售</th><th>60 日走势</th></tr></thead>
     <tbody>
         <tr>
           <td class="name" data-label="">AK-47 | 红线<span class="sub">步枪</span></td>
-          <td class="num" data-label="现价">¥1,605.31</td>
-          <td class="num down" data-label="24h">-10.5%</td>
-          <td class="num down" data-label="7d">-36.3%</td>
-          <td class="num " data-label="z-score">-2.11</td>
+          <td class="num" data-label="现价">¥81.11</td>
+          <td class="num down" data-label="24h">-11.6%</td>
+          <td class="num down" data-label="7d">-27.6%</td>
+          <td class="num " data-label="z-score">-2.14</td>
           <td class="num" data-label="在售">3368</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,3.1 3.1,2.8 4.6,3.2 6.2,3.9 7.7,3.8 9.3,4.7 10.8,3.2 12.4,3.8 13.9,3.7 15.5,5.3 17.0,3.6 18.6,4.3 20.1,4.5 21.7,5.8 23.2,6.8 24.8,6.5 26.3,6.8 27.9,6.7 29.4,6.4 31.0,7.1 32.5,7.6 34.1,8.0 35.6,9.0 37.2,9.7 38.7,9.6 40.3,9.5 41.8,9.9 43.4,9.1 44.9,9.7 46.5,10.5 48.0,10.8 49.6,11.6 51.1,12.1 52.7,12.3 54.2,13.4 55.8,12.8 57.3,14.6 58.9,13.9 60.4,14.1 62.0,15.2 63.5,15.0 65.1,15.1 66.6,15.0 68.2,15.7 69.7,16.6 71.3,17.9 72.8,17.6 74.4,19.7 75.9,20.2 77.5,20.9 79.0,21.6 80.6,22.1 82.1,22.4 83.7,22.5 85.2,22.2 86.8,22.4 88.3,22.7 89.9,22.0 91.4,21.5 93.0,21.1 94.5,20.7 96.1,19.9 97.6,20.8 99.2,21.3 100.7,23.1 102.3,23.6 103.8,24.5 105.4,24.7 106.9,24.7 108.5,26.0 110.0,25.9" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,2.7 3.1,2.6 4.6,2.9 6.2,3.4 7.7,3.4 9.3,4.0 10.8,3.2 12.4,3.6 13.9,3.6 15.5,4.6 17.0,3.7 18.6,4.1 20.1,4.3 21.7,5.1 23.2,5.8 24.8,5.7 26.3,5.9 27.9,5.9 29.4,5.9 31.0,6.3 32.5,6.7 34.1,7.0 35.6,7.7 37.2,8.2 38.7,8.1 40.3,8.1 41.8,8.5 43.4,8.1 44.9,8.5 46.5,9.0 48.0,9.3 49.6,9.8 51.1,10.2 52.7,10.4 54.2,11.1 55.8,10.8 57.3,12.0 58.9,11.6 60.4,11.8 62.0,12.5 63.5,12.5 65.1,12.6 66.6,12.7 68.2,13.1 69.7,13.8 71.3,14.6 72.8,14.5 74.4,15.9 75.9,16.3 77.5,16.9 79.0,17.4 80.6,17.7 82.1,18.0 83.7,18.2 85.2,18.0 86.8,18.2 88.3,18.5 89.9,18.1 91.4,17.8 93.0,17.6 94.5,17.8 96.1,17.8 97.6,18.8 99.2,19.7 100.7,21.3 102.3,22.1 103.8,23.2 105.4,23.8 106.9,24.3 108.5,25.6 110.0,26.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">AK-47 | 二西莫夫<span class="sub">步枪</span></td>
-          <td class="num" data-label="现价">¥2,710.09</td>
-          <td class="num down" data-label="24h">-4.7%</td>
-          <td class="num up" data-label="7d">+38.5%</td>
-          <td class="num zhi" data-label="z-score">+2.89</td>
+          <td class="num" data-label="现价">¥23.89</td>
+          <td class="num down" data-label="24h">-0.0%</td>
+          <td class="num up" data-label="7d">+34.6%</td>
+          <td class="num zhi" data-label="z-score">+2.98</td>
           <td class="num" data-label="在售">778</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.9 1.5,25.1 3.1,25.2 4.6,25.8 6.2,24.7 7.7,24.3 9.3,25.2 10.8,26.0 12.4,25.9 13.9,24.8 15.5,23.3 17.0,22.5 18.6,22.3 20.1,21.4 21.7,22.1 23.2,20.3 24.8,21.3 26.3,22.3 27.9,22.7 29.4,21.6 31.0,21.1 32.5,20.0 34.1,18.7 35.6,18.5 37.2,18.0 38.7,18.5 40.3,18.2 41.8,18.3 43.4,18.5 44.9,18.2 46.5,18.9 48.0,18.0 49.6,18.3 51.1,19.2 52.7,18.2 54.2,17.3 55.8,18.2 57.3,18.2 58.9,16.8 60.4,15.8 62.0,14.8 63.5,14.9 65.1,14.4 66.6,14.2 68.2,14.4 69.7,13.8 71.3,13.2 72.8,13.0 74.4,12.1 75.9,11.0 77.5,10.3 79.0,8.5 80.6,6.5 82.1,4.7 83.7,3.8 85.2,3.4 86.8,4.8 88.3,3.8 89.9,2.0 91.4,2.5 93.0,2.8 94.5,4.2 96.1,4.5 97.6,4.9 99.2,5.1 100.7,5.1 102.3,6.2 103.8,5.3 105.4,5.4 106.9,5.0 108.5,6.2 110.0,6.9" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,25.4 3.1,25.2 4.6,25.4 6.2,24.6 7.7,24.2 9.3,24.6 10.8,24.8 12.4,24.6 13.9,23.8 15.5,22.8 17.0,22.2 18.6,21.9 20.1,21.2 21.7,21.5 23.2,20.3 24.8,20.6 26.3,21.0 27.9,21.1 29.4,20.3 31.0,19.8 32.5,19.0 34.1,18.2 35.6,17.8 37.2,17.4 38.7,17.5 40.3,17.2 41.8,17.0 43.4,16.9 44.9,16.6 46.5,16.9 48.0,16.1 49.6,16.1 51.1,16.5 52.7,15.7 54.2,15.1 55.8,15.4 57.3,15.1 58.9,14.2 60.4,13.5 62.0,12.8 63.5,12.6 65.1,12.1 66.6,11.9 68.2,11.8 69.7,11.3 71.3,10.8 72.8,10.5 74.4,9.8 75.9,9.1 77.5,8.5 79.0,7.3 80.6,6.1 82.1,4.9 83.7,4.3 85.2,3.9 86.8,4.4 88.3,3.7 89.9,2.6 91.4,2.6 93.0,2.6 94.5,3.1 96.1,3.1 97.6,3.1 99.2,3.0 100.7,2.9 102.3,3.2 103.8,2.5 105.4,2.4 106.9,2.0 108.5,2.4 110.0,2.6" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">AK-47 | 火蛇<span class="sub">步枪</span></td>
-          <td class="num" data-label="现价">¥8,798.30</td>
-          <td class="num up" data-label="24h">+41.2%</td>
-          <td class="num up" data-label="7d">+44.4%</td>
-          <td class="num zhi" data-label="z-score">+6.72</td>
+          <td class="num" data-label="现价">¥97.20</td>
+          <td class="num up" data-label="24h">+41.7%</td>
+          <td class="num up" data-label="7d">+51.2%</td>
+          <td class="num zhi" data-label="z-score">+5.96</td>
           <td class="num" data-label="在售">1</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,19.9 1.5,20.2 3.1,19.7 4.6,19.5 6.2,20.2 7.7,20.7 9.3,20.5 10.8,21.5 12.4,21.9 13.9,22.0 15.5,22.1 17.0,22.7 18.6,21.9 20.1,21.0 21.7,21.4 23.2,22.0 24.8,22.5 26.3,22.5 27.9,22.1 29.4,22.2 31.0,23.3 32.5,23.8 34.1,24.7 35.6,24.7 37.2,23.6 38.7,24.3 40.3,23.6 41.8,24.0 43.4,24.7 44.9,25.6 46.5,25.4 48.0,24.7 49.6,26.0 51.1,26.0 52.7,25.1 54.2,24.9 55.8,25.2 57.3,25.4 58.9,25.7 60.4,25.5 62.0,25.5 63.5,25.5 65.1,25.1 66.6,25.1 68.2,24.9 69.7,24.8 71.3,24.4 72.8,23.6 74.4,23.1 75.9,23.0 77.5,23.0 79.0,23.0 80.6,23.0 82.1,22.6 83.7,24.0 85.2,24.5 86.8,24.8 88.3,24.7 89.9,24.5 91.4,23.5 93.0,22.9 94.5,22.2 96.1,22.4 97.6,22.4 99.2,22.9 100.7,22.8 102.3,22.7 103.8,22.7 105.4,22.6 106.9,22.3 108.5,22.4 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,24.7 1.5,24.8 3.1,24.6 4.6,24.5 6.2,24.7 7.7,24.9 9.3,24.7 10.8,25.1 12.4,25.2 13.9,25.2 15.5,25.2 17.0,25.4 18.6,25.1 20.1,24.7 21.7,24.8 23.2,25.0 24.8,25.1 26.3,25.1 27.9,24.9 29.4,24.9 31.0,25.3 32.5,25.5 34.1,25.8 35.6,25.8 37.2,25.3 38.7,25.6 40.3,25.3 41.8,25.4 43.4,25.6 44.9,26.0 46.5,25.8 48.0,25.5 49.6,26.0 51.1,26.0 52.7,25.5 54.2,25.4 55.8,25.5 57.3,25.6 58.9,25.7 60.4,25.5 62.0,25.5 63.5,25.4 65.1,25.3 66.6,25.2 68.2,25.1 69.7,25.0 71.3,24.8 72.8,24.4 74.4,24.2 75.9,24.1 77.5,24.0 79.0,24.0 80.6,24.0 82.1,23.8 83.7,24.3 85.2,24.5 86.8,24.6 88.3,24.5 89.9,24.4 91.4,23.9 93.0,23.6 94.5,23.3 96.1,23.3 97.6,23.3 99.2,23.4 100.7,23.4 102.3,23.3 103.8,23.3 105.4,23.2 106.9,23.0 108.5,23.0 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">M4A4 | 咆哮<span class="sub">步枪</span></td>
-          <td class="num" data-label="现价">¥2,400.89</td>
-          <td class="num down" data-label="24h">-6.7%</td>
-          <td class="num down" data-label="7d">-8.3%</td>
-          <td class="num " data-label="z-score">-1.61</td>
+          <td class="num" data-label="现价">¥95.73</td>
+          <td class="num down" data-label="24h">-3.7%</td>
+          <td class="num down" data-label="7d">-9.3%</td>
+          <td class="num " data-label="z-score">-1.66</td>
           <td class="num" data-label="在售">1605</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,16.9 1.5,20.3 3.1,21.9 4.6,22.9 6.2,20.8 7.7,23.8 9.3,24.2 10.8,25.8 12.4,24.2 13.9,19.3 15.5,19.8 17.0,21.0 18.6,20.9 20.1,18.8 21.7,16.0 23.2,13.0 24.8,13.2 26.3,8.9 27.9,7.0 29.4,7.2 31.0,8.6 32.5,11.1 34.1,17.7 35.6,20.6 37.2,23.4 38.7,22.8 40.3,23.4 41.8,21.8 43.4,22.5 44.9,23.1 46.5,23.7 48.0,26.0 49.6,21.1 51.1,20.1 52.7,20.1 54.2,21.4 55.8,23.1 57.3,26.0 58.9,25.9 60.4,22.4 62.0,22.4 63.5,23.5 65.1,22.1 66.6,19.9 68.2,19.5 69.7,16.6 71.3,13.9 72.8,17.0 74.4,11.1 75.9,11.7 77.5,13.9 79.0,13.0 80.6,9.0 82.1,8.2 83.7,7.4 85.2,2.0 86.8,7.8 88.3,3.1 89.9,3.8 91.4,4.7 93.0,6.7 94.5,9.9 96.1,10.3 97.6,10.3 99.2,15.5 100.7,18.5 102.3,17.9 103.8,23.7 105.4,25.8 106.9,23.6 108.5,24.9 110.0,22.4" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,3.5 1.5,6.0 3.1,7.3 4.6,8.2 6.2,7.1 7.7,9.3 9.3,9.8 10.8,11.1 12.4,10.4 13.9,7.4 15.5,7.9 17.0,9.0 18.6,9.2 20.1,8.1 21.7,6.6 23.2,4.9 24.8,5.4 26.3,2.9 27.9,2.0 29.4,2.4 31.0,3.5 32.5,5.3 34.1,9.7 35.6,11.7 37.2,13.8 38.7,13.6 40.3,14.3 41.8,13.5 43.4,14.3 44.9,14.9 46.5,15.5 48.0,17.2 49.6,14.3 51.1,13.9 52.7,14.2 54.2,15.3 55.8,16.6 57.3,18.7 58.9,18.9 60.4,16.9 62.0,17.1 63.5,18.1 65.1,17.4 66.6,16.3 68.2,16.4 69.7,14.8 71.3,13.3 72.8,15.5 74.4,12.1 75.9,12.7 77.5,14.3 79.0,14.0 80.6,11.8 82.1,11.6 83.7,11.4 85.2,8.4 86.8,12.1 88.3,9.6 89.9,10.2 91.4,11.0 93.0,12.4 94.5,14.6 96.1,15.1 97.6,15.3 99.2,18.7 100.7,20.8 102.3,20.7 103.8,24.5 105.4,26.0 106.9,24.9 108.5,26.0 110.0,24.6" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">M4A1-S | 印花集<span class="sub">步枪</span></td>
-          <td class="num" data-label="现价">¥15,142.36</td>
-          <td class="num down" data-label="24h">-4.7%</td>
-          <td class="num down" data-label="7d">-2.6%</td>
-          <td class="num " data-label="z-score">+0.74</td>
+          <td class="num" data-label="现价">¥288.64</td>
+          <td class="num down" data-label="24h">-0.9%</td>
+          <td class="num up" data-label="7d">+7.0%</td>
+          <td class="num " data-label="z-score">+1.55</td>
           <td class="num" data-label="在售">2507</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,20.0 1.5,17.7 3.1,17.0 4.6,17.9 6.2,15.5 7.7,12.7 9.3,12.7 10.8,17.9 12.4,17.3 13.9,17.0 15.5,17.4 17.0,17.9 18.6,18.7 20.1,21.6 21.7,19.0 23.2,18.7 24.8,17.8 26.3,18.8 27.9,19.2 29.4,19.3 31.0,19.6 32.5,16.1 34.1,15.7 35.6,17.5 37.2,14.9 38.7,14.8 40.3,15.1 41.8,14.9 43.4,13.3 44.9,13.7 46.5,11.7 48.0,12.1 49.6,13.9 51.1,15.6 52.7,14.1 54.2,13.9 55.8,17.5 57.3,17.0 58.9,13.7 60.4,12.0 62.0,12.1 63.5,8.9 65.1,12.8 66.6,11.4 68.2,8.7 69.7,5.4 71.3,5.0 72.8,2.0 74.4,5.3 75.9,9.4 77.5,11.2 79.0,10.4 80.6,8.4 82.1,12.5 83.7,8.8 85.2,5.9 86.8,13.6 88.3,16.6 89.9,17.5 91.4,20.3 93.0,16.3 94.5,17.2 96.1,21.7 97.6,23.4 99.2,19.0 100.7,24.8 102.3,22.3 103.8,24.2 105.4,21.0 106.9,19.4 108.5,26.0 110.0,25.9" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,24.4 3.1,23.6 4.6,24.0 6.2,22.2 7.7,20.3 9.3,20.0 10.8,22.8 12.4,22.2 13.9,21.8 15.5,21.7 17.0,21.8 18.6,21.9 20.1,23.4 21.7,21.6 23.2,21.1 24.8,20.3 26.3,20.6 27.9,20.6 29.4,20.4 31.0,20.3 32.5,17.9 34.1,17.4 35.6,18.2 37.2,16.4 38.7,16.0 40.3,15.9 41.8,15.5 43.4,14.3 44.9,14.2 46.5,12.7 48.0,12.7 49.6,13.5 51.1,14.3 52.7,13.1 54.2,12.7 55.8,14.6 57.3,14.0 58.9,11.7 60.4,10.4 62.0,10.1 63.5,8.0 65.1,10.0 66.6,8.8 68.2,6.9 69.7,4.7 71.3,4.2 72.8,2.1 74.4,3.7 75.9,5.9 77.5,6.7 79.0,5.9 80.6,4.4 82.1,6.6 83.7,4.1 85.2,2.0 86.8,6.4 88.3,8.0 89.9,8.2 91.4,9.7 93.0,6.9 94.5,7.2 96.1,9.7 97.6,10.5 99.2,7.4 100.7,10.8 102.3,8.9 103.8,9.8 105.4,7.5 106.9,6.2 108.5,10.1 110.0,9.7" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">M4A1-S | 蓝磷<span class="sub">步枪</span></td>
-          <td class="num" data-label="现价">¥39,600.87</td>
-          <td class="num down" data-label="24h">-1.6%</td>
-          <td class="num up" data-label="7d">+20.0%</td>
-          <td class="num " data-label="z-score">+2.33</td>
+          <td class="num" data-label="现价">¥6,213.14</td>
+          <td class="num up" data-label="24h">+0.4%</td>
+          <td class="num up" data-label="7d">+16.7%</td>
+          <td class="num " data-label="z-score">+2.09</td>
           <td class="num" data-label="在售">788</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,24.9 1.5,23.6 3.1,22.2 4.6,20.5 6.2,21.1 7.7,19.0 9.3,19.1 10.8,17.9 12.4,17.8 13.9,20.0 15.5,21.1 17.0,24.3 18.6,22.4 20.1,22.2 21.7,21.2 23.2,21.7 24.8,20.5 26.3,19.4 27.9,21.4 29.4,22.1 31.0,23.4 32.5,23.6 34.1,25.3 35.6,26.0 37.2,22.9 38.7,21.6 40.3,24.3 41.8,21.6 43.4,21.6 44.9,19.6 46.5,19.6 48.0,16.7 49.6,17.2 51.1,15.9 52.7,15.8 54.2,17.4 55.8,17.2 57.3,17.4 58.9,17.7 60.4,17.8 62.0,14.5 63.5,14.6 65.1,15.8 66.6,15.5 68.2,15.1 69.7,17.0 71.3,17.1 72.8,14.0 74.4,11.5 75.9,12.6 77.5,11.2 79.0,11.1 80.6,10.0 82.1,7.2 83.7,4.9 85.2,5.7 86.8,5.7 88.3,5.4 89.9,3.4 91.4,5.4 93.0,3.7 94.5,2.0 96.1,2.8 97.6,2.1 99.2,2.8 100.7,2.2 102.3,6.0 103.8,5.7 105.4,6.0 106.9,4.2 108.5,6.5 110.0,6.3" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,25.1 3.1,24.2 4.6,23.1 6.2,23.2 7.7,21.9 9.3,21.8 10.8,21.0 12.4,20.7 13.9,21.8 15.5,22.2 17.0,23.8 18.6,22.6 20.1,22.3 21.7,21.6 23.2,21.7 24.8,20.8 26.3,20.0 27.9,21.0 29.4,21.2 31.0,21.8 32.5,21.7 34.1,22.5 35.6,22.7 37.2,20.8 38.7,19.9 40.3,21.2 41.8,19.5 43.4,19.3 44.9,18.1 46.5,17.9 48.0,16.1 49.6,16.2 51.1,15.3 52.7,15.1 54.2,15.8 55.8,15.5 57.3,15.4 58.9,15.4 60.4,15.3 62.0,13.3 63.5,13.2 65.1,13.6 66.6,13.3 68.2,12.9 69.7,13.8 71.3,13.6 72.8,11.8 74.4,10.2 75.9,10.6 77.5,9.7 79.0,9.4 80.6,8.6 82.1,7.0 83.7,5.5 85.2,5.7 86.8,5.6 88.3,5.2 89.9,4.0 91.4,4.9 93.0,3.8 94.5,2.7 96.1,2.9 97.6,2.3 99.2,2.5 100.7,2.0 102.3,3.9 103.8,3.5 105.4,3.5 106.9,2.3 108.5,3.4 110.0,3.1" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">AWP | 二西莫夫<span class="sub">狙击枪</span></td>
-          <td class="num" data-label="现价">¥983.13</td>
-          <td class="num down" data-label="24h">-2.4%</td>
-          <td class="num down" data-label="7d">-2.4%</td>
-          <td class="num " data-label="z-score">+1.21</td>
+          <td class="num" data-label="现价">¥11.64</td>
+          <td class="num down" data-label="24h">-0.5%</td>
+          <td class="num up" data-label="7d">+3.2%</td>
+          <td class="num " data-label="z-score">+1.73</td>
           <td class="num" data-label="在售">1820</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,10.4 1.5,9.6 3.1,14.7 4.6,14.0 6.2,15.3 7.7,17.8 9.3,24.5 10.8,26.0 12.4,23.5 13.9,22.9 15.5,18.3 17.0,22.7 18.6,19.2 20.1,20.2 21.7,23.6 23.2,25.1 24.8,22.9 26.3,21.9 27.9,25.4 29.4,23.9 31.0,22.7 32.5,23.2 34.1,22.5 35.6,21.9 37.2,22.6 38.7,17.8 40.3,21.5 41.8,21.8 43.4,20.7 44.9,14.7 46.5,15.2 48.0,13.3 49.6,10.6 51.1,14.8 52.7,11.9 54.2,12.4 55.8,11.6 57.3,9.6 58.9,6.7 60.4,9.8 62.0,12.0 63.5,6.3 65.1,11.0 66.6,8.3 68.2,7.7 69.7,4.6 71.3,6.1 72.8,2.3 74.4,8.1 75.9,7.0 77.5,10.1 79.0,4.2 80.6,2.0 82.1,3.9 83.7,3.0 85.2,7.2 86.8,8.6 88.3,8.4 89.9,7.7 91.4,6.6 93.0,7.2 94.5,8.2 96.1,10.5 97.6,11.8 99.2,11.2 100.7,8.1 102.3,10.8 103.8,12.8 105.4,15.0 106.9,19.0 108.5,14.4 110.0,13.3" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,17.3 1.5,16.7 3.1,19.7 4.6,19.0 6.2,19.7 7.7,21.0 9.3,25.0 10.8,26.0 12.4,24.0 13.9,23.7 15.5,20.3 17.0,23.0 18.6,20.7 20.1,21.0 21.7,23.0 23.2,23.7 24.8,22.3 26.3,21.3 27.9,23.3 29.4,22.3 31.0,21.3 32.5,21.3 34.1,21.0 35.6,20.3 37.2,20.7 38.7,17.3 40.3,19.3 41.8,19.7 43.4,18.7 44.9,14.7 46.5,14.7 48.0,13.3 49.6,11.3 51.1,14.0 52.7,11.7 54.2,12.0 55.8,11.3 57.3,9.7 58.9,8.0 60.4,9.7 62.0,10.7 63.5,7.0 65.1,9.7 66.6,7.7 68.2,7.3 69.7,5.0 71.3,6.0 72.8,3.3 74.4,6.7 75.9,6.0 77.5,7.7 79.0,3.7 80.6,2.0 82.1,3.0 83.7,2.3 85.2,4.7 86.8,5.3 88.3,5.3 89.9,4.7 91.4,3.7 93.0,3.7 94.5,4.3 96.1,5.7 97.6,6.3 99.2,5.7 100.7,3.3 102.3,5.0 103.8,6.0 105.4,7.3 106.9,9.7 108.5,6.7 110.0,5.7" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">AWP | 巨龙传说<span class="sub">狙击枪</span></td>
-          <td class="num" data-label="现价">¥36,067.42</td>
-          <td class="num down" data-label="24h">-1.1%</td>
-          <td class="num up" data-label="7d">+12.5%</td>
-          <td class="num " data-label="z-score">+1.57</td>
+          <td class="num" data-label="现价">¥5,452.65</td>
+          <td class="num up" data-label="24h">+0.5%</td>
+          <td class="num up" data-label="7d">+13.3%</td>
+          <td class="num " data-label="z-score">+1.73</td>
           <td class="num" data-label="在售">91</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,18.1 3.1,16.9 4.6,15.5 6.2,15.1 7.7,15.7 9.3,17.2 10.8,14.6 12.4,12.7 13.9,15.4 15.5,15.6 17.0,16.4 18.6,14.8 20.1,15.9 21.7,15.7 23.2,16.7 24.8,15.7 26.3,17.0 27.9,15.8 29.4,13.7 31.0,12.7 32.5,14.4 34.1,17.5 35.6,14.0 37.2,12.8 38.7,9.7 40.3,11.1 41.8,14.1 43.4,10.9 44.9,10.6 46.5,12.6 48.0,13.0 49.6,11.4 51.1,11.1 52.7,12.3 54.2,16.9 55.8,15.4 57.3,9.2 58.9,8.4 60.4,8.2 62.0,6.4 63.5,5.9 65.1,5.8 66.6,8.5 68.2,9.2 69.7,12.5 71.3,10.2 72.8,9.7 74.4,8.5 75.9,8.6 77.5,6.7 79.0,5.7 80.6,2.0 82.1,5.5 83.7,5.3 85.2,4.6 86.8,10.7 88.3,12.7 89.9,7.9 91.4,4.3 93.0,7.3 94.5,7.0 96.1,6.9 97.6,6.7 99.2,14.0 100.7,15.5 102.3,16.9 103.8,17.1 105.4,13.2 106.9,13.1 108.5,9.7 110.0,9.6" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,21.7 3.1,20.9 4.6,20.0 6.2,19.6 7.7,19.7 9.3,20.3 10.8,18.8 12.4,17.6 13.9,18.7 15.5,18.6 17.0,18.8 18.6,17.8 20.1,18.1 21.7,17.8 23.2,18.1 24.8,17.4 26.3,17.8 27.9,17.0 29.4,15.7 31.0,15.0 32.5,15.6 34.1,17.0 35.6,15.0 37.2,14.2 38.7,12.4 40.3,12.9 41.8,14.2 43.4,12.3 44.9,12.0 46.5,12.8 48.0,12.8 49.6,11.7 51.1,11.4 52.7,11.8 54.2,13.9 55.8,12.9 57.3,9.5 58.9,8.9 60.4,8.6 62.0,7.4 63.5,7.0 65.1,6.7 66.6,7.8 68.2,8.0 69.7,9.4 71.3,8.0 72.8,7.5 74.4,6.7 75.9,6.6 77.5,5.3 79.0,4.6 80.6,2.5 82.1,4.1 83.7,3.7 85.2,3.2 86.8,6.0 88.3,6.8 89.9,4.1 91.4,2.1 93.0,3.4 94.5,3.0 96.1,2.7 97.6,2.4 99.2,5.9 100.7,6.5 102.3,7.0 103.8,6.8 105.4,4.5 106.9,4.3 108.5,2.3 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">AWP | 永恒之枪<span class="sub">狙击枪</span></td>
-          <td class="num" data-label="现价">¥984.95</td>
+          <td class="num" data-label="现价">¥8.24</td>
           <td class="num down" data-label="24h">-1.6%</td>
-          <td class="num down" data-label="7d">-12.4%</td>
-          <td class="num " data-label="z-score">-1.80</td>
+          <td class="num down" data-label="7d">-11.2%</td>
+          <td class="num " data-label="z-score">-1.73</td>
           <td class="num" data-label="在售">29</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,2.6 3.1,4.9 4.6,7.6 6.2,8.8 7.7,7.4 9.3,13.1 10.8,11.9 12.4,12.3 13.9,12.8 15.5,11.2 17.0,11.7 18.6,13.0 20.1,13.9 21.7,15.2 23.2,15.9 24.8,18.8 26.3,20.2 27.9,20.5 29.4,18.5 31.0,17.9 32.5,18.1 34.1,19.4 35.6,19.7 37.2,19.1 38.7,16.6 40.3,17.8 41.8,19.6 43.4,15.7 44.9,15.6 46.5,17.8 48.0,20.4 49.6,19.0 51.1,16.6 52.7,17.3 54.2,17.9 55.8,13.0 57.3,15.5 58.9,15.6 60.4,16.4 62.0,14.9 63.5,14.8 65.1,13.9 66.6,12.9 68.2,14.7 69.7,14.7 71.3,17.4 72.8,17.9 74.4,19.3 75.9,18.4 77.5,19.0 79.0,19.6 80.6,20.0 82.1,20.2 83.7,21.0 85.2,21.2 86.8,24.5 88.3,23.6 89.9,23.0 91.4,23.4 93.0,22.9 94.5,22.5 96.1,20.9 97.6,22.2 99.2,22.3 100.7,23.1 102.3,22.0 103.8,23.3 105.4,24.0 106.9,24.1 108.5,26.0 110.0,25.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,2.6 3.1,3.9 4.6,5.6 6.2,6.6 7.7,5.8 9.3,9.4 10.8,8.7 12.4,9.2 13.9,9.6 15.5,8.7 17.0,9.2 18.6,10.2 20.1,10.8 21.7,11.7 23.2,12.3 24.8,14.2 26.3,15.1 27.9,15.5 29.4,14.4 31.0,14.2 32.5,14.4 34.1,15.3 35.6,15.7 37.2,15.5 38.7,14.2 40.3,15.1 41.8,16.1 43.4,14.0 44.9,14.2 46.5,15.5 48.0,17.2 49.6,16.5 51.1,15.3 52.7,15.9 54.2,16.3 55.8,13.6 57.3,15.1 58.9,15.3 60.4,15.9 62.0,15.3 63.5,15.3 65.1,14.8 66.6,14.4 68.2,15.7 69.7,15.9 71.3,17.6 72.8,18.0 74.4,18.8 75.9,18.6 77.5,19.1 79.0,19.5 80.6,19.9 82.1,20.1 83.7,20.7 85.2,20.9 86.8,23.1 88.3,22.6 89.9,22.4 91.4,22.8 93.0,22.6 94.5,22.6 96.1,21.8 97.6,22.6 99.2,22.8 100.7,23.5 102.3,23.1 103.8,23.9 105.4,24.5 106.9,24.5 108.5,26.0 110.0,25.4" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">沙鹰 | 印花集<span class="sub">手枪</span></td>
-          <td class="num" data-label="现价">¥5,396.15</td>
-          <td class="num up" data-label="24h">+1.5%</td>
-          <td class="num up" data-label="7d">+5.8%</td>
-          <td class="num " data-label="z-score">-0.85</td>
+          <td class="num" data-label="现价">¥91.99</td>
+          <td class="num up" data-label="24h">+0.5%</td>
+          <td class="num up" data-label="7d">+1.0%</td>
+          <td class="num " data-label="z-score">-1.07</td>
           <td class="num" data-label="在售">841</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,17.5 1.5,14.8 3.1,14.9 4.6,19.1 6.2,17.9 7.7,17.9 9.3,15.6 10.8,12.5 12.4,12.8 13.9,14.6 15.5,15.9 17.0,17.8 18.6,15.0 20.1,14.1 21.7,18.5 23.2,19.4 24.8,19.6 26.3,19.5 27.9,21.6 29.4,20.4 31.0,19.8 32.5,19.9 34.1,19.1 35.6,19.3 37.2,17.7 38.7,18.3 40.3,19.8 41.8,19.3 43.4,15.4 44.9,17.6 46.5,14.8 48.0,14.7 49.6,12.2 51.1,13.7 52.7,14.4 54.2,12.5 55.8,13.1 57.3,11.9 58.9,10.7 60.4,12.2 62.0,13.6 63.5,14.2 65.1,13.4 66.6,10.2 68.2,9.8 69.7,15.9 71.3,15.8 72.8,15.5 74.4,19.1 75.9,20.3 77.5,23.1 79.0,22.4 80.6,24.1 82.1,26.0 83.7,24.6 85.2,19.7 86.8,16.7 88.3,16.2 89.9,16.1 91.4,12.6 93.0,11.3 94.5,7.4 96.1,8.0 97.6,5.4 99.2,2.0 100.7,3.4 102.3,8.2 103.8,6.6 105.4,10.4 106.9,6.2 108.5,8.2 110.0,8.3" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,12.7 1.5,10.1 3.1,10.2 4.6,14.6 6.2,13.6 7.7,13.6 9.3,11.3 10.8,8.1 12.4,8.5 13.9,10.5 15.5,11.9 17.0,13.9 18.6,11.1 20.1,10.3 21.7,15.0 23.2,16.0 24.8,16.2 26.3,16.2 27.9,18.5 29.4,17.3 31.0,16.8 32.5,17.0 34.1,16.2 35.6,16.5 37.2,15.0 38.7,15.6 40.3,17.3 41.8,16.9 43.4,12.8 44.9,15.2 46.5,12.4 48.0,12.4 49.6,9.9 51.1,11.5 52.7,12.3 54.2,10.4 55.8,11.1 57.3,10.0 58.9,8.8 60.4,10.4 62.0,11.9 63.5,12.6 65.1,11.9 66.6,8.7 68.2,8.4 69.7,14.6 71.3,14.7 72.8,14.5 74.4,18.3 75.9,19.7 77.5,22.7 79.0,22.0 80.6,23.9 82.1,26.0 83.7,24.6 85.2,19.5 86.8,16.4 88.3,16.0 89.9,16.0 91.4,12.4 93.0,11.1 94.5,7.2 96.1,7.9 97.6,5.3 99.2,2.0 100.7,3.5 102.3,8.3 103.8,6.9 105.4,10.8 106.9,6.6 108.5,8.6 110.0,8.9" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">格洛克 | 渐变之色<span class="sub">手枪</span></td>
-          <td class="num" data-label="现价">¥23,068.39</td>
-          <td class="num up" data-label="24h">+3.2%</td>
-          <td class="num up" data-label="7d">+17.2%</td>
-          <td class="num " data-label="z-score">+2.15</td>
+          <td class="num" data-label="现价">¥2,869.27</td>
+          <td class="num up" data-label="24h">+2.4%</td>
+          <td class="num up" data-label="7d">+15.5%</td>
+          <td class="num " data-label="z-score">+2.03</td>
           <td class="num" data-label="在售">302</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,23.2 1.5,25.1 3.1,23.9 4.6,22.9 6.2,22.1 7.7,23.5 9.3,26.0 10.8,25.2 12.4,23.8 13.9,23.6 15.5,24.9 17.0,24.6 18.6,25.0 20.1,22.4 21.7,20.1 23.2,20.8 24.8,20.3 26.3,21.3 27.9,20.3 29.4,17.6 31.0,16.7 32.5,12.1 34.1,12.7 35.6,11.8 37.2,13.1 38.7,13.4 40.3,13.8 41.8,11.7 43.4,12.6 44.9,11.6 46.5,10.3 48.0,9.5 49.6,9.5 51.1,12.0 52.7,11.1 54.2,10.3 55.8,9.5 57.3,11.5 58.9,10.1 60.4,10.9 62.0,10.9 63.5,12.9 65.1,9.9 66.6,8.8 68.2,10.3 69.7,9.5 71.3,9.8 72.8,9.5 74.4,10.3 75.9,10.7 77.5,9.8 79.0,9.9 80.6,9.6 82.1,8.5 83.7,7.9 85.2,7.6 86.8,7.1 88.3,7.5 89.9,6.2 91.4,4.6 93.0,6.1 94.5,6.5 96.1,5.8 97.6,5.0 99.2,4.8 100.7,4.2 102.3,3.2 103.8,4.5 105.4,3.8 106.9,2.5 108.5,3.1 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.0 1.5,26.0 3.1,25.2 4.6,24.4 6.2,23.8 7.7,24.5 9.3,25.8 10.8,25.2 12.4,24.2 13.9,24.0 15.5,24.6 17.0,24.2 18.6,24.3 20.1,22.7 21.7,21.2 23.2,21.4 24.8,21.0 26.3,21.4 27.9,20.7 29.4,19.0 31.0,18.4 32.5,15.6 34.1,15.8 35.6,15.1 37.2,15.7 38.7,15.7 40.3,15.8 41.8,14.4 43.4,14.8 44.9,14.1 46.5,13.2 48.0,12.6 49.6,12.4 51.1,13.7 52.7,13.0 54.2,12.4 55.8,11.8 57.3,12.8 58.9,11.8 60.4,12.1 62.0,12.0 63.5,13.0 65.1,11.1 66.6,10.3 68.2,11.0 69.7,10.4 71.3,10.4 72.8,10.1 74.4,10.4 75.9,10.5 77.5,9.8 79.0,9.7 80.6,9.3 82.1,8.6 83.7,8.0 85.2,7.7 86.8,7.3 88.3,7.4 89.9,6.5 91.4,5.4 93.0,6.1 94.5,6.1 96.1,5.6 97.6,5.0 99.2,4.7 100.7,4.2 102.3,3.5 103.8,4.1 105.4,3.5 106.9,2.6 108.5,2.8 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">USP-S | 击杀确认<span class="sub">手枪</span></td>
-          <td class="num" data-label="现价">¥7,105.29</td>
-          <td class="num up" data-label="24h">+1.1%</td>
-          <td class="num up" data-label="7d">+4.3%</td>
-          <td class="num " data-label="z-score">+1.69</td>
+          <td class="num" data-label="现价">¥205.16</td>
+          <td class="num up" data-label="24h">+0.9%</td>
+          <td class="num up" data-label="7d">+5.0%</td>
+          <td class="num " data-label="z-score">+1.83</td>
           <td class="num" data-label="在售">371</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,17.6 1.5,17.4 3.1,26.0 4.6,22.7 6.2,18.5 7.7,19.4 9.3,21.8 10.8,22.9 12.4,15.1 13.9,14.3 15.5,17.7 17.0,15.2 18.6,15.4 20.1,19.0 21.7,14.5 23.2,11.5 24.8,12.3 26.3,11.6 27.9,7.8 29.4,13.3 31.0,11.9 32.5,18.1 34.1,17.5 35.6,15.0 37.2,17.5 38.7,12.6 40.3,13.7 41.8,7.2 43.4,2.0 44.9,9.0 46.5,10.8 48.0,8.9 49.6,9.9 51.1,16.0 52.7,17.5 54.2,15.0 55.8,18.3 57.3,22.7 58.9,19.2 60.4,22.0 62.0,22.6 63.5,24.2 65.1,20.0 66.6,18.2 68.2,17.9 69.7,19.5 71.3,18.8 72.8,19.7 74.4,15.7 75.9,13.8 77.5,9.9 79.0,7.3 80.6,7.5 82.1,10.4 83.7,13.8 85.2,14.3 86.8,17.3 88.3,17.1 89.9,22.6 91.4,22.6 93.0,19.4 94.5,22.1 96.1,19.8 97.6,20.8 99.2,22.4 100.7,18.6 102.3,18.8 103.8,21.6 105.4,16.0 106.9,14.7 108.5,17.7 110.0,16.6" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,19.8 1.5,19.4 3.1,26.0 4.6,23.2 6.2,19.7 7.7,20.2 9.3,21.9 10.8,22.6 12.4,16.2 13.9,15.5 15.5,17.9 17.0,15.8 18.6,15.8 20.1,18.4 21.7,14.7 23.2,12.2 24.8,12.6 26.3,11.9 27.9,8.7 29.4,12.8 31.0,11.5 32.5,16.2 34.1,15.6 35.6,13.4 37.2,15.2 38.7,11.1 40.3,11.8 41.8,6.5 43.4,2.3 44.9,7.5 46.5,8.7 48.0,7.1 49.6,7.7 51.1,12.2 52.7,13.3 54.2,11.1 55.8,13.5 57.3,16.8 58.9,13.8 60.4,15.9 62.0,16.2 63.5,17.3 65.1,13.7 66.6,12.1 68.2,11.7 69.7,12.8 71.3,12.1 72.8,12.6 74.4,9.3 75.9,7.5 77.5,4.3 79.0,2.1 80.6,2.0 82.1,4.1 83.7,6.6 85.2,6.8 86.8,9.0 88.3,8.7 89.9,12.9 91.4,12.7 93.0,10.0 94.5,12.0 96.1,9.9 97.6,10.5 99.2,11.6 100.7,8.4 102.3,8.4 103.8,10.5 105.4,5.7 106.9,4.5 108.5,6.7 110.0,5.7" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">P250 | 回见<span class="sub">手枪</span></td>
-          <td class="num" data-label="现价">¥1,912.03</td>
-          <td class="num up" data-label="24h">+3.2%</td>
-          <td class="num down" data-label="7d">-15.1%</td>
-          <td class="num " data-label="z-score">-1.75</td>
+          <td class="num" data-label="现价">¥36.71</td>
+          <td class="num up" data-label="24h">+0.5%</td>
+          <td class="num down" data-label="7d">-12.4%</td>
+          <td class="num " data-label="z-score">-1.68</td>
           <td class="num" data-label="在售">230</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,4.0 3.1,5.0 4.6,4.9 6.2,6.8 7.7,6.0 9.3,5.8 10.8,4.8 12.4,5.4 13.9,5.2 15.5,5.8 17.0,5.8 18.6,6.1 20.1,6.4 21.7,8.7 23.2,9.0 24.8,8.5 26.3,6.5 27.9,5.9 29.4,6.6 31.0,8.2 32.5,7.9 34.1,7.1 35.6,9.7 37.2,9.3 38.7,11.3 40.3,12.8 41.8,14.5 43.4,15.7 44.9,16.2 46.5,15.0 48.0,14.8 49.6,14.0 51.1,14.7 52.7,14.8 54.2,16.2 55.8,17.1 57.3,17.7 58.9,16.5 60.4,17.0 62.0,17.9 63.5,19.1 65.1,18.7 66.6,18.6 68.2,19.1 69.7,20.3 71.3,21.6 72.8,21.6 74.4,22.8 75.9,22.6 77.5,23.3 79.0,23.3 80.6,24.0 82.1,22.0 83.7,24.1 85.2,23.2 86.8,23.0 88.3,22.6 89.9,24.8 91.4,24.9 93.0,25.5 94.5,26.0 96.1,25.6 97.6,25.8 99.2,25.6 100.7,24.5 102.3,24.1 103.8,23.9 105.4,24.8 106.9,24.3 108.5,23.4 110.0,23.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,3.4 3.1,4.3 4.6,4.3 6.2,5.7 7.7,5.3 9.3,5.3 10.8,4.8 12.4,5.3 13.9,5.3 15.5,5.8 17.0,5.9 18.6,6.3 20.1,6.6 21.7,8.3 23.2,8.6 24.8,8.4 26.3,7.1 27.9,6.8 29.4,7.5 31.0,8.7 32.5,8.6 34.1,8.1 35.6,10.0 37.2,9.9 38.7,11.4 40.3,12.5 41.8,13.8 43.4,14.8 44.9,15.3 46.5,14.5 48.0,14.5 49.6,14.1 51.1,14.7 52.7,14.9 54.2,15.9 55.8,16.7 57.3,17.3 58.9,16.5 60.4,17.0 62.0,17.7 63.5,18.7 65.1,18.5 66.6,18.6 68.2,19.1 69.7,20.0 71.3,21.1 72.8,21.2 74.4,22.2 75.9,22.2 77.5,22.8 79.0,22.9 80.6,23.5 82.1,22.2 83.7,23.8 85.2,23.2 86.8,23.2 88.3,23.0 89.9,24.7 91.4,24.9 93.0,25.5 94.5,26.0 96.1,25.7 97.6,26.0 99.2,26.0 100.7,25.3 102.3,25.1 103.8,25.1 105.4,25.8 106.9,25.6 108.5,25.0 110.0,24.9" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">★ 爪子刀 | 多普勒<span class="sub">匕首</span></td>
-          <td class="num" data-label="现价">¥1,796.87</td>
-          <td class="num up" data-label="24h">+2.4%</td>
-          <td class="num up" data-label="7d">+9.2%</td>
-          <td class="num " data-label="z-score">+1.67</td>
+          <td class="num" data-label="现价">¥1,148.39</td>
+          <td class="num up" data-label="24h">+1.3%</td>
+          <td class="num up" data-label="7d">+6.0%</td>
+          <td class="num " data-label="z-score">+1.77</td>
           <td class="num" data-label="在售">451</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.9 1.5,23.4 3.1,26.0 4.6,25.7 6.2,24.7 7.7,24.5 9.3,22.3 10.8,21.2 12.4,20.0 13.9,19.6 15.5,18.5 17.0,17.0 18.6,18.3 20.1,18.1 21.7,16.5 23.2,15.5 24.8,16.6 26.3,15.1 27.9,13.9 29.4,12.6 31.0,10.1 32.5,9.8 34.1,9.8 35.6,12.4 37.2,10.4 38.7,10.5 40.3,11.4 41.8,14.1 43.4,16.7 44.9,18.3 46.5,17.7 48.0,18.2 49.6,15.1 51.1,15.1 52.7,15.3 54.2,12.5 55.8,13.2 57.3,13.2 58.9,13.4 60.4,10.5 62.0,11.1 63.5,10.3 65.1,10.3 66.6,12.1 68.2,11.6 69.7,15.6 71.3,14.1 72.8,16.3 74.4,14.9 75.9,15.2 77.5,15.9 79.0,16.5 80.6,15.7 82.1,14.1 83.7,13.9 85.2,12.8 86.8,8.3 88.3,11.7 89.9,12.7 91.4,12.7 93.0,11.7 94.5,10.3 96.1,10.3 97.6,6.5 99.2,8.3 100.7,4.4 102.3,2.6 103.8,3.6 105.4,2.8 106.9,2.0 108.5,4.0 110.0,8.1" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,23.9 3.1,25.9 4.6,25.6 6.2,24.8 7.7,24.5 9.3,22.6 10.8,21.7 12.4,20.6 13.9,20.2 15.5,19.3 17.0,18.0 18.6,19.0 20.1,18.7 21.7,17.4 23.2,16.5 24.8,17.3 26.3,16.1 27.9,15.1 29.4,14.0 31.0,11.9 32.5,11.6 34.1,11.6 35.6,13.5 37.2,11.9 38.7,11.8 40.3,12.5 41.8,14.6 43.4,16.6 44.9,17.8 46.5,17.2 48.0,17.6 49.6,15.0 51.1,14.9 52.7,15.0 54.2,12.7 55.8,13.2 57.3,13.1 58.9,13.2 60.4,10.8 62.0,11.2 63.5,10.5 65.1,10.5 66.6,11.8 68.2,11.4 69.7,14.5 71.3,13.2 72.8,14.9 74.4,13.7 75.9,13.8 77.5,14.3 79.0,14.8 80.6,14.1 82.1,12.7 83.7,12.5 85.2,11.5 86.8,7.9 88.3,10.4 89.9,11.2 91.4,11.1 93.0,10.2 94.5,9.1 96.1,9.0 97.6,6.0 99.2,7.2 100.7,4.2 102.3,2.6 103.8,3.4 105.4,2.7 106.9,2.0 108.5,3.5 110.0,6.6" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">★ 蝴蝶刀 | 渐变之色<span class="sub">匕首</span></td>
-          <td class="num" data-label="现价">¥4,313.21</td>
-          <td class="num down" data-label="24h">-5.5%</td>
-          <td class="num up" data-label="7d">+5.9%</td>
-          <td class="num " data-label="z-score">+0.88</td>
+          <td class="num" data-label="现价">¥2,670.41</td>
+          <td class="num down" data-label="24h">-1.8%</td>
+          <td class="num up" data-label="7d">+7.0%</td>
+          <td class="num " data-label="z-score">+1.54</td>
           <td class="num" data-label="在售">1</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,18.0 1.5,19.4 3.1,21.7 4.6,24.6 6.2,23.6 7.7,26.0 9.3,24.6 10.8,24.6 12.4,24.0 13.9,22.6 15.5,24.7 17.0,23.7 18.6,23.7 20.1,20.6 21.7,20.1 23.2,21.3 24.8,19.6 26.3,17.3 27.9,17.3 29.4,15.2 31.0,14.2 32.5,13.6 34.1,12.1 35.6,10.8 37.2,12.7 38.7,11.6 40.3,13.4 41.8,13.1 43.4,12.9 44.9,12.5 46.5,9.5 48.0,10.2 49.6,8.4 51.1,8.7 52.7,10.0 54.2,10.6 55.8,8.7 57.3,10.0 58.9,8.4 60.4,6.0 62.0,7.1 63.5,6.5 65.1,9.0 66.6,9.2 68.2,8.1 69.7,9.5 71.3,10.8 72.8,9.3 74.4,9.4 75.9,13.1 77.5,8.5 79.0,10.7 80.6,10.7 82.1,7.6 83.7,6.7 85.2,7.6 86.8,7.4 88.3,4.4 89.9,2.1 91.4,2.6 93.0,2.0 94.5,4.2 96.1,4.8 97.6,4.5 99.2,4.6 100.7,5.0 102.3,8.2 103.8,7.6 105.4,9.0 106.9,11.0 108.5,12.0 110.0,11.2" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,21.1 1.5,21.9 3.1,23.4 4.6,25.2 6.2,24.4 7.7,26.0 9.3,24.9 10.8,24.7 12.4,24.2 13.9,23.1 15.5,24.4 17.0,23.6 18.6,23.5 20.1,21.2 21.7,20.7 23.2,21.4 24.8,20.1 26.3,18.3 27.9,18.2 29.4,16.6 31.0,15.8 32.5,15.2 34.1,14.1 35.6,13.1 37.2,14.2 38.7,13.3 40.3,14.5 41.8,14.1 43.4,13.8 44.9,13.4 46.5,11.2 48.0,11.6 49.6,10.2 51.1,10.3 52.7,11.0 54.2,11.3 55.8,9.9 57.3,10.6 58.9,9.4 60.4,7.6 62.0,8.3 63.5,7.7 65.1,9.2 66.6,9.3 68.2,8.4 69.7,9.2 71.3,9.9 72.8,8.8 74.4,8.8 75.9,11.2 77.5,7.8 79.0,9.2 80.6,9.0 82.1,6.8 83.7,6.0 85.2,6.5 86.8,6.2 88.3,4.0 89.9,2.3 91.4,2.5 93.0,2.0 94.5,3.3 96.1,3.6 97.6,3.3 99.2,3.2 100.7,3.4 102.3,5.3 103.8,4.8 105.4,5.6 106.9,6.9 108.5,7.5 110.0,6.8" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">★ M9 刺刀 | 深红之网<span class="sub">匕首</span></td>
-          <td class="num" data-label="现价">¥4,226.45</td>
-          <td class="num up" data-label="24h">+1.6%</td>
-          <td class="num up" data-label="7d">+21.0%</td>
-          <td class="num " data-label="z-score">+0.85</td>
+          <td class="num" data-label="现价">¥2,408.67</td>
+          <td class="num up" data-label="24h">+0.7%</td>
+          <td class="num up" data-label="7d">+8.7%</td>
+          <td class="num " data-label="z-score">+1.19</td>
           <td class="num" data-label="在售">1</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.9 1.5,25.6 3.1,24.8 4.6,22.6 6.2,22.5 7.7,23.0 9.3,26.0 10.8,24.1 12.4,20.2 13.9,19.4 15.5,18.5 17.0,19.1 18.6,17.9 20.1,16.3 21.7,16.0 23.2,14.4 24.8,12.4 26.3,17.4 27.9,15.7 29.4,16.6 31.0,16.1 32.5,17.6 34.1,18.7 35.6,19.3 37.2,21.4 38.7,22.9 40.3,23.3 41.8,21.0 43.4,20.6 44.9,20.4 46.5,21.6 48.0,19.3 49.6,16.0 51.1,13.7 52.7,15.7 54.2,14.3 55.8,14.7 57.3,14.2 58.9,13.9 60.4,13.0 62.0,12.4 63.5,10.5 65.1,9.1 66.6,10.8 68.2,13.4 69.7,15.3 71.3,15.0 72.8,14.9 74.4,13.9 75.9,12.1 77.5,8.5 79.0,8.6 80.6,8.3 82.1,4.0 83.7,2.7 85.2,4.8 86.8,7.8 88.3,5.6 89.9,7.4 91.4,5.8 93.0,5.7 94.5,5.7 96.1,4.9 97.6,6.2 99.2,4.3 100.7,2.0 102.3,3.1 103.8,4.1 105.4,4.1 106.9,3.8 108.5,4.7 110.0,3.5" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,25.6 3.1,24.8 4.6,22.6 6.2,22.5 7.7,23.0 9.3,26.0 10.8,24.0 12.4,20.1 13.9,19.4 15.5,18.4 17.0,19.0 18.6,17.8 20.1,16.3 21.7,16.0 23.2,14.4 24.8,12.4 26.3,17.3 27.9,15.6 29.4,16.4 31.0,15.9 32.5,17.4 34.1,18.5 35.6,19.1 37.2,21.1 38.7,22.5 40.3,23.0 41.8,20.7 43.4,20.2 44.9,20.0 46.5,21.2 48.0,18.9 49.6,15.7 51.1,13.5 52.7,15.3 54.2,14.0 55.8,14.3 57.3,13.8 58.9,13.6 60.4,12.7 62.0,12.1 63.5,10.3 65.1,8.9 66.6,10.5 68.2,13.0 69.7,14.8 71.3,14.5 72.8,14.4 74.4,13.4 75.9,11.7 77.5,8.3 79.0,8.4 80.6,8.0 82.1,4.0 83.7,2.8 85.2,4.7 86.8,7.5 88.3,5.4 89.9,7.1 91.4,5.6 93.0,5.5 94.5,5.5 96.1,4.7 97.6,5.9 99.2,4.1 100.7,2.0 102.3,3.0 103.8,3.9 105.4,3.9 106.9,3.6 108.5,4.4 110.0,3.3" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">★ 运动手套 | 潘多拉之盒<span class="sub">手套</span></td>
-          <td class="num" data-label="现价">¥1,432.26</td>
-          <td class="num down" data-label="24h">-0.6%</td>
-          <td class="num down" data-label="7d">-14.1%</td>
-          <td class="num " data-label="z-score">-2.45</td>
+          <td class="num" data-label="现价">¥579.92</td>
+          <td class="num down" data-label="24h">-0.5%</td>
+          <td class="num down" data-label="7d">-7.8%</td>
+          <td class="num " data-label="z-score">-2.29</td>
           <td class="num" data-label="在售">1</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,3.0 1.5,3.8 3.1,5.9 4.6,5.6 6.2,8.0 7.7,10.0 9.3,7.5 10.8,6.5 12.4,3.2 13.9,2.3 15.5,2.5 17.0,2.0 18.6,4.8 20.1,4.2 21.7,5.5 23.2,5.3 24.8,6.0 26.3,4.8 27.9,6.9 29.4,6.6 31.0,6.5 32.5,6.6 34.1,8.9 35.6,9.4 37.2,9.1 38.7,8.7 40.3,8.4 41.8,5.8 43.4,6.4 44.9,7.8 46.5,10.1 48.0,10.9 49.6,9.0 51.1,7.8 52.7,6.5 54.2,5.9 55.8,7.7 57.3,8.5 58.9,8.6 60.4,8.7 62.0,10.1 63.5,14.5 65.1,16.8 66.6,16.4 68.2,18.5 69.7,18.9 71.3,17.2 72.8,19.3 74.4,20.5 75.9,20.5 77.5,23.0 79.0,22.3 80.6,23.5 82.1,21.6 83.7,21.0 85.2,21.8 86.8,24.6 88.3,24.6 89.9,24.3 91.4,22.9 93.0,25.3 94.5,23.7 96.1,22.4 97.6,23.6 99.2,23.9 100.7,23.6 102.3,22.5 103.8,22.8 105.4,24.7 106.9,24.8 108.5,24.5 110.0,26.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.2 1.5,2.9 3.1,4.8 4.6,4.5 6.2,6.6 7.7,8.4 9.3,6.3 10.8,5.5 12.4,2.8 13.9,2.1 15.5,2.3 17.0,2.0 18.6,4.4 20.1,3.9 21.7,5.0 23.2,4.9 24.8,5.6 26.3,4.6 27.9,6.5 29.4,6.3 31.0,6.2 32.5,6.4 34.1,8.4 35.6,8.9 37.2,8.7 38.7,8.4 40.3,8.2 41.8,6.1 43.4,6.6 44.9,7.9 46.5,9.9 48.0,10.6 49.6,9.0 51.1,8.1 52.7,7.1 54.2,6.6 55.8,8.2 57.3,8.9 58.9,9.1 60.4,9.2 62.0,10.4 63.5,14.2 65.1,16.3 66.6,16.0 68.2,17.8 69.7,18.3 71.3,16.8 72.8,18.8 74.4,19.9 75.9,19.9 77.5,22.2 79.0,21.6 80.6,22.8 82.1,21.1 83.7,20.6 85.2,21.4 86.8,23.9 88.3,24.0 89.9,23.7 91.4,22.6 93.0,24.8 94.5,23.4 96.1,22.3 97.6,23.4 99.2,23.7 100.7,23.5 102.3,22.6 103.8,22.9 105.4,24.6 106.9,24.8 108.5,24.6 110.0,26.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">★ 专业手套 | 深红和服<span class="sub">手套</span></td>
-          <td class="num" data-label="现价">¥2,272.85</td>
-          <td class="num down" data-label="24h">-2.9%</td>
-          <td class="num down" data-label="7d">-19.9%</td>
-          <td class="num " data-label="z-score">-2.45</td>
+          <td class="num" data-label="现价">¥809.34</td>
+          <td class="num down" data-label="24h">-1.7%</td>
+          <td class="num down" data-label="7d">-12.4%</td>
+          <td class="num " data-label="z-score">-2.08</td>
           <td class="num" data-label="在售">1</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,7.1 1.5,5.8 3.1,7.1 4.6,8.2 6.2,6.3 7.7,6.2 9.3,6.2 10.8,6.2 12.4,7.0 13.9,5.4 15.5,7.1 17.0,7.0 18.6,7.4 20.1,7.7 21.7,8.5 23.2,8.9 24.8,8.4 26.3,8.3 27.9,7.2 29.4,5.7 31.0,5.5 32.5,4.2 34.1,3.5 35.6,2.0 37.2,2.5 38.7,3.0 40.3,2.0 41.8,2.9 43.4,6.3 44.9,6.4 46.5,8.1 48.0,8.1 49.6,10.7 51.1,11.6 52.7,12.3 54.2,13.9 55.8,14.3 57.3,13.9 58.9,15.2 60.4,17.0 62.0,17.9 63.5,17.2 65.1,18.8 66.6,18.7 68.2,20.1 69.7,20.4 71.3,18.8 72.8,19.7 74.4,20.7 75.9,20.4 77.5,22.0 79.0,23.9 80.6,23.2 82.1,23.3 83.7,22.6 85.2,23.0 86.8,23.9 88.3,24.1 89.9,24.4 91.4,24.5 93.0,23.3 94.5,23.9 96.1,24.5 97.6,25.0 99.2,24.7 100.7,24.5 102.3,25.4 103.8,26.0 105.4,25.7 106.9,25.6 108.5,25.2 110.0,25.7" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,3.9 1.5,2.9 3.1,4.1 4.6,5.1 6.2,3.6 7.7,3.6 9.3,3.7 10.8,3.8 12.4,4.6 13.9,3.4 15.5,4.8 17.0,4.8 18.6,5.3 20.1,5.6 21.7,6.4 23.2,6.8 24.8,6.5 26.3,6.5 27.9,5.7 29.4,4.6 31.0,4.4 32.5,3.5 34.1,3.1 35.6,2.0 37.2,2.4 38.7,2.9 40.3,2.3 41.8,3.1 43.4,5.8 44.9,6.0 46.5,7.5 48.0,7.6 49.6,9.8 51.1,10.6 52.7,11.3 54.2,12.7 55.8,13.1 57.3,12.9 58.9,14.1 60.4,15.7 62.0,16.6 63.5,16.0 65.1,17.5 66.6,17.5 68.2,18.8 69.7,19.1 71.3,17.9 72.8,18.7 74.4,19.6 75.9,19.5 77.5,21.0 79.0,22.7 80.6,22.1 82.1,22.4 83.7,21.8 85.2,22.3 86.8,23.1 88.3,23.4 89.9,23.7 91.4,23.9 93.0,23.0 94.5,23.6 96.1,24.2 97.6,24.7 99.2,24.5 100.7,24.4 102.3,25.3 103.8,25.9 105.4,25.7 106.9,25.8 108.5,25.5 110.0,26.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">印花 | Titan (闪亮) 2014<span class="sub">印花</span></td>
-          <td class="num" data-label="现价">¥810.54</td>
-          <td class="num up" data-label="24h">+3.6%</td>
-          <td class="num up" data-label="7d">+1.2%</td>
-          <td class="num " data-label="z-score">+1.88</td>
+          <td class="num" data-label="现价">¥11.68</td>
+          <td class="num up" data-label="24h">+2.2%</td>
+          <td class="num up" data-label="7d">+5.6%</td>
+          <td class="num " data-label="z-score">+2.01</td>
           <td class="num" data-label="在售">1</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,16.8 1.5,14.0 3.1,17.7 4.6,21.1 6.2,23.3 7.7,24.6 9.3,25.8 10.8,26.0 12.4,23.4 13.9,23.0 15.5,25.7 17.0,23.9 18.6,23.2 20.1,24.9 21.7,20.7 23.2,23.2 24.8,22.5 26.3,22.8 27.9,21.5 29.4,20.0 31.0,23.9 32.5,20.6 34.1,19.1 35.6,19.7 37.2,15.4 38.7,16.5 40.3,14.9 41.8,17.9 43.4,15.1 44.9,21.0 46.5,21.9 48.0,24.4 49.6,22.6 51.1,22.3 52.7,20.6 54.2,17.0 55.8,15.1 57.3,19.6 58.9,20.1 60.4,18.1 62.0,16.0 63.5,17.0 65.1,21.5 66.6,22.0 68.2,24.2 69.7,19.0 71.3,20.0 72.8,19.2 74.4,18.8 75.9,18.6 77.5,20.0 79.0,17.3 80.6,19.7 82.1,20.4 83.7,15.7 85.2,13.4 86.8,15.3 88.3,13.6 89.9,13.3 91.4,14.7 93.0,14.0 94.5,14.7 96.1,18.0 97.6,16.6 99.2,8.0 100.7,5.6 102.3,7.9 103.8,6.5 105.4,4.4 106.9,2.0 108.5,2.1 110.0,4.9" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,22.7 1.5,21.0 3.1,22.7 4.6,24.3 6.2,25.2 7.7,25.7 9.3,26.0 10.8,26.0 12.4,24.6 13.9,24.0 15.5,25.4 17.0,24.3 18.6,23.8 20.1,24.3 21.7,22.1 23.2,23.2 24.8,22.7 26.3,22.7 27.9,21.8 29.4,20.7 31.0,22.7 32.5,20.7 34.1,19.9 35.6,19.9 37.2,17.6 38.7,17.9 40.3,16.8 41.8,18.2 43.4,16.5 44.9,19.3 46.5,19.9 48.0,21.0 49.6,19.9 51.1,19.3 52.7,18.5 54.2,16.2 55.8,15.1 57.3,17.3 58.9,17.3 60.4,16.2 62.0,14.8 63.5,15.1 65.1,17.3 66.6,17.3 68.2,18.5 69.7,15.4 71.3,15.7 72.8,15.1 74.4,14.8 75.9,14.6 77.5,15.1 79.0,13.4 80.6,14.6 82.1,14.6 83.7,12.0 85.2,10.7 86.8,11.5 88.3,10.4 89.9,10.1 91.4,10.7 93.0,10.1 94.5,10.1 96.1,11.8 97.6,10.9 99.2,6.2 100.7,4.8 102.3,5.6 103.8,4.8 105.4,3.4 106.9,2.0 108.5,2.0 110.0,3.1" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">千瓦武器箱<span class="sub">箱子</span></td>
-          <td class="num" data-label="现价">¥1,351.40</td>
-          <td class="num down" data-label="24h">-1.0%</td>
-          <td class="num up" data-label="7d">+18.3%</td>
-          <td class="num " data-label="z-score">+1.96</td>
+          <td class="num" data-label="现价">¥3.76</td>
+          <td class="num flat" data-label="24h">+0.0%</td>
+          <td class="num up" data-label="7d">+10.9%</td>
+          <td class="num " data-label="z-score">+1.92</td>
           <td class="num" data-label="在售">1570</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.7 1.5,26.0 3.1,24.5 4.6,22.4 6.2,22.4 7.7,21.0 9.3,19.7 10.8,21.0 12.4,20.7 13.9,19.5 15.5,19.0 17.0,20.6 18.6,20.8 20.1,19.6 21.7,17.7 23.2,17.6 24.8,16.7 26.3,15.9 27.9,16.9 29.4,16.1 31.0,15.6 32.5,10.7 34.1,10.2 35.6,9.0 37.2,9.2 38.7,12.1 40.3,11.3 41.8,13.8 43.4,13.7 44.9,14.2 46.5,13.3 48.0,10.2 49.6,10.5 51.1,9.1 52.7,9.9 54.2,10.1 55.8,9.0 57.3,6.1 58.9,8.2 60.4,7.0 62.0,7.2 63.5,7.1 65.1,6.3 66.6,6.4 68.2,9.2 69.7,12.6 71.3,12.4 72.8,10.2 74.4,9.9 75.9,12.0 77.5,11.7 79.0,11.6 80.6,12.7 82.1,15.0 83.7,12.1 85.2,11.8 86.8,11.5 88.3,8.1 89.9,6.6 91.4,5.1 93.0,4.3 94.5,2.7 96.1,4.1 97.6,2.0 99.2,2.8 100.7,2.6 102.3,4.1 103.8,3.5 105.4,4.2 106.9,5.4 108.5,4.6 110.0,5.7" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,26.0 3.1,24.7 4.6,22.8 6.2,22.8 7.7,21.5 9.3,20.8 10.8,21.5 12.4,21.5 13.9,20.2 15.5,19.5 17.0,20.8 18.6,20.8 20.1,20.2 21.7,18.2 23.2,18.2 24.8,17.6 26.3,16.9 27.9,17.6 29.4,16.9 31.0,16.3 32.5,12.4 34.1,11.7 35.6,11.1 37.2,11.1 38.7,13.0 40.3,12.4 41.8,14.3 43.4,13.7 44.9,14.3 46.5,13.7 48.0,11.1 49.6,11.1 51.1,9.8 52.7,10.4 54.2,10.4 55.8,9.8 57.3,7.2 58.9,9.1 60.4,7.8 62.0,7.8 63.5,7.8 65.1,7.2 66.6,7.2 68.2,9.1 69.7,11.7 71.3,11.1 72.8,9.8 74.4,9.1 75.9,10.4 77.5,10.4 79.0,10.4 80.6,11.1 82.1,12.4 83.7,10.4 85.2,9.8 86.8,9.8 88.3,7.2 89.9,5.9 91.4,4.6 93.0,3.9 94.5,2.6 96.1,3.3 97.6,2.0 99.2,2.6 100.7,2.0 102.3,3.3 103.8,2.6 105.4,3.3 106.9,3.9 108.5,3.3 110.0,3.9" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">反冲武器箱<span class="sub">箱子</span></td>
-          <td class="num" data-label="现价">¥1,535.25</td>
-          <td class="num down" data-label="24h">-5.3%</td>
-          <td class="num down" data-label="7d">-0.8%</td>
-          <td class="num " data-label="z-score">+1.10</td>
+          <td class="num" data-label="现价">¥2.69</td>
+          <td class="num down" data-label="24h">-2.5%</td>
+          <td class="num down" data-label="7d">-1.5%</td>
+          <td class="num " data-label="z-score">+0.69</td>
           <td class="num" data-label="在售">1128</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,13.6 1.5,15.3 3.1,13.6 4.6,13.7 6.2,12.9 7.7,13.5 9.3,17.1 10.8,17.5 12.4,17.4 13.9,19.5 15.5,18.2 17.0,18.1 18.6,19.3 20.1,16.7 21.7,16.5 23.2,17.6 24.8,12.2 26.3,14.4 27.9,13.6 29.4,15.6 31.0,18.4 32.5,19.3 34.1,21.0 35.6,22.6 37.2,21.7 38.7,23.8 40.3,25.6 41.8,22.7 43.4,26.0 44.9,22.0 46.5,20.6 48.0,17.7 49.6,15.2 51.1,15.0 52.7,19.3 54.2,13.9 55.8,14.0 57.3,13.8 58.9,12.1 60.4,14.8 62.0,13.1 63.5,12.6 65.1,11.4 66.6,12.6 68.2,11.2 69.7,13.1 71.3,12.3 72.8,13.6 74.4,12.8 75.9,12.2 77.5,13.4 79.0,14.3 80.6,13.5 82.1,10.0 83.7,8.4 85.2,5.7 86.8,6.8 88.3,7.6 89.9,8.6 91.4,5.5 93.0,2.0 94.5,4.7 96.1,7.7 97.6,7.5 99.2,5.7 100.7,9.6 102.3,11.3 103.8,10.8 105.4,12.9 106.9,15.8 108.5,12.4 110.0,11.6" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,10.0 1.5,11.6 3.1,10.0 4.6,10.0 6.2,10.0 7.7,10.0 9.3,14.8 10.8,14.8 12.4,14.8 13.9,18.0 15.5,16.4 17.0,16.4 18.6,18.0 20.1,14.8 21.7,14.8 23.2,16.4 24.8,10.0 26.3,11.6 27.9,11.6 29.4,13.2 31.0,16.4 32.5,18.0 34.1,19.6 35.6,21.2 37.2,21.2 38.7,22.8 40.3,24.4 41.8,21.2 43.4,26.0 44.9,21.2 46.5,19.6 48.0,16.4 49.6,14.8 51.1,13.2 52.7,18.0 54.2,13.2 55.8,13.2 57.3,13.2 58.9,11.6 60.4,13.2 62.0,11.6 63.5,11.6 65.1,10.0 66.6,11.6 68.2,10.0 69.7,13.2 71.3,11.6 72.8,13.2 74.4,13.2 75.9,11.6 77.5,13.2 79.0,14.8 80.6,13.2 82.1,10.0 83.7,8.4 85.2,5.2 86.8,6.8 88.3,8.4 89.9,8.4 91.4,5.2 93.0,2.0 94.5,5.2 96.1,8.4 97.6,8.4 99.2,6.8 100.7,10.0 102.3,11.6 103.8,11.6 105.4,13.2 106.9,16.4 108.5,13.2 110.0,13.2" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">裂空武器箱<span class="sub">箱子</span></td>
-          <td class="num" data-label="现价">¥1,451.51</td>
-          <td class="num down" data-label="24h">-4.9%</td>
-          <td class="num down" data-label="7d">-13.7%</td>
-          <td class="num " data-label="z-score">-1.66</td>
+          <td class="num" data-label="现价">¥2.16</td>
+          <td class="num down" data-label="24h">-2.7%</td>
+          <td class="num down" data-label="7d">-10.7%</td>
+          <td class="num " data-label="z-score">-1.64</td>
           <td class="num" data-label="在售">944</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,4.3 1.5,7.0 3.1,7.9 4.6,7.5 6.2,5.3 7.7,6.9 9.3,4.6 10.8,5.4 12.4,7.1 13.9,6.1 15.5,8.0 17.0,5.8 18.6,3.2 20.1,2.4 21.7,3.0 23.2,6.4 24.8,6.1 26.3,8.3 27.9,9.7 29.4,9.9 31.0,9.2 32.5,12.1 34.1,17.5 35.6,13.0 37.2,14.0 38.7,15.5 40.3,16.7 41.8,15.2 43.4,14.9 44.9,13.4 46.5,18.2 48.0,19.7 49.6,15.4 51.1,11.5 52.7,10.7 54.2,11.3 55.8,12.6 57.3,16.8 58.9,12.9 60.4,10.3 62.0,10.8 63.5,9.2 65.1,7.2 66.6,3.5 68.2,2.0 69.7,5.5 71.3,5.2 72.8,8.3 74.4,6.9 75.9,9.6 77.5,13.6 79.0,14.6 80.6,14.1 82.1,10.8 83.7,9.5 85.2,5.4 86.8,7.6 88.3,4.9 89.9,5.3 91.4,8.0 93.0,9.1 94.5,11.3 96.1,15.9 97.6,17.2 99.2,18.0 100.7,15.4 102.3,18.8 103.8,23.2 105.4,26.0 106.9,24.9 108.5,21.7 110.0,19.4" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,3.2 3.1,4.4 4.6,4.4 6.2,3.2 7.7,4.4 9.3,3.2 10.8,4.4 12.4,5.6 13.9,4.4 15.5,5.6 17.0,4.4 18.6,3.2 20.1,3.2 21.7,4.4 23.2,5.6 24.8,5.6 26.3,6.8 27.9,8.0 29.4,9.2 31.0,8.0 32.5,10.4 34.1,12.8 35.6,11.6 37.2,11.6 38.7,12.8 40.3,14.0 41.8,12.8 43.4,12.8 44.9,12.8 46.5,15.2 48.0,16.4 49.6,14.0 51.1,11.6 52.7,11.6 54.2,12.8 55.8,12.8 57.3,15.2 58.9,14.0 60.4,12.8 62.0,12.8 63.5,11.6 65.1,11.6 66.6,9.2 68.2,9.2 69.7,10.4 71.3,10.4 72.8,12.8 74.4,11.6 75.9,14.0 77.5,16.4 79.0,16.4 80.6,16.4 82.1,15.2 83.7,15.2 85.2,12.8 86.8,14.0 88.3,12.8 89.9,12.8 91.4,15.2 93.0,15.2 94.5,16.4 96.1,20.0 97.6,20.0 99.2,21.2 100.7,20.0 102.3,21.2 103.8,24.8 105.4,26.0 106.9,26.0 108.5,23.6 110.0,22.4" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">命悬一线武器箱<span class="sub">箱子</span></td>
-          <td class="num" data-label="现价">¥1,612.46</td>
-          <td class="num up" data-label="24h">+0.4%</td>
-          <td class="num down" data-label="7d">-20.2%</td>
-          <td class="num " data-label="z-score">-1.47</td>
+          <td class="num" data-label="现价">¥3.77</td>
+          <td class="num up" data-label="24h">+0.3%</td>
+          <td class="num down" data-label="7d">-8.3%</td>
+          <td class="num " data-label="z-score">-1.52</td>
           <td class="num" data-label="在售">625</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,2.8 3.1,2.5 4.6,3.8 6.2,4.9 7.7,4.3 9.3,4.0 10.8,2.1 12.4,3.7 13.9,4.7 15.5,8.5 17.0,6.8 18.6,7.8 20.1,6.7 21.7,7.8 23.2,9.8 24.8,11.1 26.3,14.0 27.9,14.6 29.4,14.4 31.0,18.3 32.5,18.4 34.1,19.7 35.6,16.6 37.2,15.2 38.7,17.0 40.3,18.2 41.8,18.4 43.4,18.7 44.9,18.0 46.5,18.2 48.0,16.6 49.6,18.4 51.1,21.0 52.7,21.2 54.2,21.2 55.8,21.3 57.3,24.5 58.9,23.9 60.4,25.4 62.0,23.5 63.5,24.2 65.1,24.2 66.6,24.5 68.2,26.0 69.7,25.2 71.3,24.0 72.8,25.5 74.4,25.9 75.9,25.1 77.5,25.0 79.0,23.9 80.6,25.0 82.1,24.2 83.7,22.6 85.2,23.3 86.8,23.2 88.3,21.8 89.9,22.5 91.4,22.8 93.0,23.7 94.5,23.9 96.1,23.8 97.6,24.1 99.2,22.9 100.7,23.1 102.3,23.8 103.8,22.4 105.4,21.7 106.9,23.6 108.5,25.0 110.0,23.3" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.0 1.5,2.7 3.1,2.7 4.6,4.0 6.2,4.7 7.7,4.0 9.3,4.0 10.8,2.0 12.4,3.3 13.9,4.7 15.5,8.0 17.0,6.7 18.6,7.3 20.1,6.7 21.7,7.3 23.2,9.3 24.8,10.7 26.3,13.3 27.9,14.0 29.4,14.0 31.0,18.0 32.5,18.0 34.1,19.3 35.6,16.0 37.2,14.7 38.7,16.7 40.3,18.0 41.8,18.0 43.4,18.0 44.9,17.3 46.5,17.3 48.0,16.0 49.6,18.0 51.1,20.7 52.7,20.7 54.2,20.7 55.8,20.7 57.3,24.0 58.9,23.3 60.4,25.3 62.0,23.3 63.5,24.0 65.1,24.0 66.6,24.0 68.2,26.0 69.7,24.7 71.3,23.3 72.8,25.3 74.4,25.3 75.9,24.7 77.5,24.7 79.0,23.3 80.6,24.7 82.1,23.3 83.7,22.0 85.2,22.7 86.8,22.7 88.3,20.7 89.9,22.0 91.4,22.0 93.0,22.7 94.5,23.3 96.1,22.7 97.6,23.3 99.2,22.0 100.7,22.0 102.3,22.7 103.8,21.3 105.4,20.7 106.9,22.7 108.5,24.0 110.0,22.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr>
         <tr>
           <td class="name" data-label="">英勇大行动武器箱<span class="sub">箱子</span></td>
-          <td class="num" data-label="现价">¥8,630.29</td>
-          <td class="num up" data-label="24h">+1.0%</td>
-          <td class="num up" data-label="7d">+18.5%</td>
-          <td class="num " data-label="z-score">+2.19</td>
+          <td class="num" data-label="现价">¥19.61</td>
+          <td class="num up" data-label="24h">+0.2%</td>
+          <td class="num up" data-label="7d">+5.7%</td>
+          <td class="num " data-label="z-score">+0.45</td>
           <td class="num" data-label="在售">1400</td>
-          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,20.0 1.5,22.1 3.1,24.3 4.6,24.1 6.2,24.2 7.7,22.8 9.3,23.1 10.8,23.6 12.4,24.8 13.9,25.2 15.5,24.3 17.0,22.1 18.6,24.4 20.1,24.1 21.7,24.8 23.2,25.1 24.8,26.0 26.3,24.3 27.9,25.0 29.4,24.0 31.0,23.1 32.5,23.4 34.1,23.2 35.6,22.2 37.2,21.1 38.7,20.6 40.3,21.3 41.8,21.0 43.4,21.6 44.9,21.5 46.5,21.7 48.0,22.9 49.6,23.3 51.1,21.9 52.7,21.2 54.2,19.9 55.8,18.8 57.3,19.5 58.9,18.4 60.4,18.7 62.0,18.6 63.5,17.9 65.1,16.6 66.6,17.1 68.2,16.8 69.7,16.9 71.3,17.8 72.8,16.8 74.4,16.1 75.9,16.6 77.5,15.7 79.0,15.0 80.6,13.6 82.1,14.4 83.7,14.6 85.2,12.8 86.8,12.2 88.3,12.6 89.9,10.1 91.4,7.9 93.0,5.6 94.5,8.1 96.1,5.1 97.6,4.7 99.2,2.0 100.7,2.4 102.3,2.9 103.8,4.3 105.4,2.7 106.9,4.0 108.5,3.1 110.0,4.3" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,18.0 1.5,20.4 3.1,23.0 4.6,23.0 6.2,23.0 7.7,21.5 9.3,22.0 10.8,22.5 12.4,24.1 13.9,24.6 15.5,23.6 17.0,21.1 18.6,23.7 20.1,23.6 21.7,24.4 23.2,24.8 24.8,26.0 26.3,24.1 27.9,24.8 29.4,23.7 31.0,22.7 32.5,23.2 34.1,23.0 35.6,22.0 37.2,20.8 38.7,20.1 40.3,21.1 41.8,20.8 43.4,21.5 44.9,21.5 46.5,21.8 48.0,23.2 49.6,23.7 51.1,22.2 52.7,21.3 54.2,20.1 55.8,18.7 57.3,19.6 58.9,18.5 60.4,18.9 62.0,18.7 63.5,18.0 65.1,16.6 66.6,17.3 68.2,17.0 69.7,17.1 71.3,18.3 72.8,17.1 74.4,16.4 75.9,17.1 77.5,16.1 79.0,15.4 80.6,13.8 82.1,14.9 83.7,15.0 85.2,13.3 86.8,12.6 88.3,13.1 89.9,10.3 91.4,8.1 93.0,5.7 94.5,8.4 96.1,5.3 97.6,4.8 99.2,2.0 100.7,2.5 102.3,3.0 103.8,4.6 105.4,3.0 106.9,4.4 108.5,3.6 110.0,5.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">后坐力武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥2.65</td>
+          <td class="num up" data-label="24h">+1.1%</td>
+          <td class="num down" data-label="7d">-2.6%</td>
+          <td class="num " data-label="z-score">-1.30</td>
+          <td class="num" data-label="在售">2139</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,12.0 1.5,14.0 3.1,16.0 4.6,16.0 6.2,14.0 7.7,10.0 9.3,12.0 10.8,12.0 12.4,10.0 13.9,10.0 15.5,12.0 17.0,12.0 18.6,14.0 20.1,16.0 21.7,12.0 23.2,14.0 24.8,14.0 26.3,12.0 27.9,14.0 29.4,12.0 31.0,6.0 32.5,6.0 34.1,2.0 35.6,6.0 37.2,8.0 38.7,8.0 40.3,10.0 41.8,12.0 43.4,10.0 44.9,14.0 46.5,14.0 48.0,12.0 49.6,14.0 51.1,12.0 52.7,12.0 54.2,12.0 55.8,16.0 57.3,20.0 58.9,20.0 60.4,22.0 62.0,24.0 63.5,24.0 65.1,24.0 66.6,24.0 68.2,22.0 69.7,20.0 71.3,22.0 72.8,20.0 74.4,20.0 75.9,18.0 77.5,16.0 79.0,14.0 80.6,12.0 82.1,14.0 83.7,14.0 85.2,18.0 86.8,18.0 88.3,16.0 89.9,20.0 91.4,22.0 93.0,22.0 94.5,26.0 96.1,26.0 97.6,26.0 99.2,24.0 100.7,22.0 102.3,22.0 103.8,22.0 105.4,18.0 106.9,18.0 108.5,18.0 110.0,16.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">梦魇武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥78.05</td>
+          <td class="num up" data-label="24h">+0.6%</td>
+          <td class="num up" data-label="7d">+11.4%</td>
+          <td class="num " data-label="z-score">+1.88</td>
+          <td class="num" data-label="在售">1984</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,24.4 1.5,24.8 3.1,24.2 4.6,24.8 6.2,25.3 7.7,25.9 9.3,24.4 10.8,25.5 12.4,25.9 13.9,25.5 15.5,24.6 17.0,25.1 18.6,26.0 20.1,24.4 21.7,23.9 23.2,24.1 24.8,23.4 26.3,24.2 27.9,24.1 29.4,24.6 31.0,25.4 32.5,25.8 34.1,23.8 35.6,24.0 37.2,24.6 38.7,23.2 40.3,22.5 41.8,21.3 43.4,19.6 44.9,18.6 46.5,18.0 48.0,17.8 49.6,18.6 51.1,16.4 52.7,16.6 54.2,16.5 55.8,17.9 57.3,17.5 58.9,18.1 60.4,17.3 62.0,16.5 63.5,15.3 65.1,13.9 66.6,13.0 68.2,11.9 69.7,12.5 71.3,11.1 72.8,9.9 74.4,10.1 75.9,7.7 77.5,7.6 79.0,6.8 80.6,7.5 82.1,8.1 83.7,6.8 85.2,5.8 86.8,6.4 88.3,6.1 89.9,6.5 91.4,6.0 93.0,5.8 94.5,5.3 96.1,6.2 97.6,4.0 99.2,2.9 100.7,2.0 102.3,2.8 103.8,4.3 105.4,6.7 106.9,4.6 108.5,3.4 110.0,4.6" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">蛇噬武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥1.26</td>
+          <td class="num flat" data-label="24h">+0.0%</td>
+          <td class="num down" data-label="7d">-7.4%</td>
+          <td class="num " data-label="z-score">-1.50</td>
+          <td class="num" data-label="在售">89</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,3.6 1.5,2.0 3.1,3.6 4.6,6.8 6.2,6.8 7.7,6.8 9.3,8.4 10.8,8.4 12.4,10.0 13.9,8.4 15.5,8.4 17.0,8.4 18.6,8.4 20.1,10.0 21.7,10.0 23.2,8.4 24.8,8.4 26.3,8.4 27.9,6.8 29.4,8.4 31.0,8.4 32.5,8.4 34.1,8.4 35.6,11.6 37.2,11.6 38.7,11.6 40.3,13.2 41.8,13.2 43.4,13.2 44.9,14.8 46.5,14.8 48.0,16.4 49.6,16.4 51.1,16.4 52.7,16.4 54.2,16.4 55.8,16.4 57.3,19.6 58.9,19.6 60.4,21.2 62.0,21.2 63.5,22.8 65.1,24.4 66.6,24.4 68.2,26.0 69.7,26.0 71.3,24.4 72.8,26.0 74.4,26.0 75.9,24.4 77.5,24.4 79.0,24.4 80.6,22.8 82.1,22.8 83.7,22.8 85.2,22.8 86.8,22.8 88.3,24.4 89.9,22.8 91.4,24.4 93.0,22.8 94.5,24.4 96.1,24.4 97.6,24.4 99.2,24.4 100.7,24.4 102.3,22.8 103.8,22.8 105.4,22.8 106.9,22.8 108.5,24.4 110.0,22.8" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">棱彩2号武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥2.12</td>
+          <td class="num down" data-label="24h">-1.9%</td>
+          <td class="num down" data-label="7d">-6.2%</td>
+          <td class="num " data-label="z-score">-1.91</td>
+          <td class="num" data-label="在售">694</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,3.4 1.5,2.0 3.1,2.0 4.6,3.4 6.2,3.4 7.7,2.0 9.3,2.0 10.8,3.4 12.4,6.2 13.9,4.8 15.5,3.4 17.0,3.4 18.6,2.0 20.1,7.6 21.7,9.1 23.2,9.1 24.8,10.5 26.3,13.3 27.9,13.3 29.4,13.3 31.0,13.3 32.5,13.3 34.1,16.1 35.6,18.9 37.2,17.5 38.7,18.9 40.3,17.5 41.8,20.4 43.4,21.8 44.9,18.9 46.5,18.9 48.0,18.9 49.6,20.4 51.1,23.2 52.7,21.8 54.2,20.4 55.8,18.9 57.3,16.1 58.9,16.1 60.4,17.5 62.0,16.1 63.5,11.9 65.1,11.9 66.6,11.9 68.2,10.5 69.7,10.5 71.3,9.1 72.8,9.1 74.4,7.6 75.9,9.1 77.5,9.1 79.0,10.5 80.6,10.5 82.1,13.3 83.7,14.7 85.2,14.7 86.8,14.7 88.3,17.5 89.9,16.1 91.4,17.5 93.0,17.5 94.5,18.9 96.1,20.4 97.6,23.2 99.2,26.0 100.7,23.2 102.3,24.6 103.8,26.0 105.4,26.0 106.9,23.2 108.5,23.2 110.0,23.2" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">离合器武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥45.88</td>
+          <td class="num up" data-label="24h">+1.3%</td>
+          <td class="num up" data-label="7d">+11.3%</td>
+          <td class="num " data-label="z-score">+1.88</td>
+          <td class="num" data-label="在售">400</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,24.8 3.1,24.1 4.6,25.0 6.2,23.2 7.7,21.5 9.3,22.9 10.8,23.4 12.4,24.3 13.9,22.1 15.5,22.9 17.0,22.4 18.6,21.2 20.1,21.7 21.7,22.2 23.2,21.7 24.8,21.2 26.3,22.2 27.9,23.9 29.4,23.9 31.0,23.8 32.5,23.7 34.1,24.8 35.6,24.7 37.2,25.1 38.7,22.6 40.3,21.8 41.8,19.8 43.4,19.8 44.9,18.3 46.5,18.1 48.0,17.9 49.6,19.5 51.1,21.2 52.7,21.2 54.2,20.6 55.8,19.8 57.3,18.4 58.9,17.9 60.4,19.3 62.0,18.3 63.5,17.5 65.1,16.9 66.6,14.7 68.2,14.7 69.7,16.2 71.3,15.5 72.8,15.5 74.4,12.9 75.9,14.3 77.5,13.3 79.0,13.4 80.6,12.3 82.1,11.4 83.7,10.6 85.2,9.9 86.8,12.1 88.3,10.4 89.9,8.3 91.4,9.1 93.0,7.9 94.5,6.9 96.1,7.3 97.6,8.7 99.2,6.9 100.7,6.1 102.3,4.0 103.8,2.1 105.4,2.0 106.9,4.1 108.5,4.9 110.0,4.8" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">地平线武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥10.71</td>
+          <td class="num up" data-label="24h">+1.8%</td>
+          <td class="num up" data-label="7d">+12.1%</td>
+          <td class="num " data-label="z-score">+1.62</td>
+          <td class="num" data-label="在售">33</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,23.1 1.5,24.7 3.1,24.9 4.6,24.2 6.2,23.4 7.7,24.2 9.3,23.9 10.8,23.6 12.4,23.4 13.9,23.9 15.5,22.8 17.0,22.8 18.6,24.2 20.1,23.1 21.7,24.2 23.2,26.0 24.8,22.3 26.3,21.5 27.9,20.2 29.4,20.7 31.0,21.8 32.5,21.5 34.1,21.0 35.6,21.0 37.2,19.7 38.7,17.0 40.3,18.6 41.8,16.0 43.4,14.9 44.9,14.7 46.5,14.7 48.0,12.8 49.6,11.5 51.1,11.2 52.7,9.9 54.2,11.0 55.8,11.8 57.3,13.3 58.9,11.5 60.4,12.3 62.0,13.6 63.5,12.8 65.1,14.4 66.6,15.2 68.2,14.9 69.7,17.6 71.3,17.6 72.8,17.8 74.4,13.3 75.9,9.6 77.5,8.1 79.0,7.8 80.6,8.9 82.1,9.9 83.7,8.3 85.2,7.5 86.8,7.0 88.3,7.0 89.9,6.5 91.4,5.7 93.0,7.5 94.5,6.2 96.1,4.9 97.6,2.3 99.2,2.0 100.7,3.8 102.3,5.7 103.8,3.3 105.4,4.9 106.9,4.9 108.5,3.6 110.0,2.5" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">光谱武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥49.12</td>
+          <td class="num up" data-label="24h">+2.0%</td>
+          <td class="num up" data-label="7d">+7.8%</td>
+          <td class="num " data-label="z-score">+1.65</td>
+          <td class="num" data-label="在售">319</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,21.4 1.5,22.3 3.1,20.3 4.6,20.2 6.2,18.8 7.7,18.5 9.3,19.7 10.8,20.6 12.4,20.7 13.9,19.9 15.5,21.0 17.0,21.4 18.6,18.6 20.1,18.0 21.7,17.8 23.2,17.2 24.8,19.5 26.3,22.0 27.9,23.2 29.4,23.8 31.0,25.9 32.5,26.0 34.1,25.4 35.6,23.1 37.2,24.0 38.7,21.6 40.3,21.3 41.8,22.7 43.4,22.3 44.9,22.5 46.5,21.1 48.0,23.9 49.6,23.6 51.1,22.9 52.7,22.2 54.2,20.6 55.8,19.0 57.3,19.9 58.9,18.2 60.4,17.0 62.0,16.2 63.5,15.2 65.1,16.9 66.6,15.2 68.2,14.7 69.7,14.7 71.3,16.4 72.8,13.6 74.4,13.1 75.9,11.6 77.5,10.5 79.0,12.0 80.6,10.8 82.1,11.2 83.7,9.4 85.2,8.4 86.8,8.5 88.3,8.4 89.9,7.2 91.4,7.4 93.0,8.0 94.5,6.8 96.1,8.4 97.6,8.9 99.2,10.4 100.7,11.2 102.3,10.4 103.8,5.7 105.4,5.3 106.9,4.0 108.5,2.5 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">伽玛武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥34.60</td>
+          <td class="num down" data-label="24h">-0.1%</td>
+          <td class="num up" data-label="7d">+16.0%</td>
+          <td class="num " data-label="z-score">+1.73</td>
+          <td class="num" data-label="在售">617</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.7 1.5,25.7 3.1,26.0 4.6,25.0 6.2,24.0 7.7,22.5 9.3,24.6 10.8,24.4 12.4,23.3 13.9,25.2 15.5,22.4 17.0,22.4 18.6,22.1 20.1,22.0 21.7,20.8 23.2,20.1 24.8,18.4 26.3,18.7 27.9,15.7 29.4,17.2 31.0,17.5 32.5,18.3 34.1,17.5 35.6,16.3 37.2,14.4 38.7,14.1 40.3,13.8 41.8,14.4 43.4,15.1 44.9,12.8 46.5,10.6 48.0,10.0 49.6,11.5 51.1,11.9 52.7,10.5 54.2,10.5 55.8,10.3 57.3,10.1 58.9,11.2 60.4,11.6 62.0,11.4 63.5,10.4 65.1,9.8 66.6,9.9 68.2,7.8 69.7,7.7 71.3,6.9 72.8,5.6 74.4,4.9 75.9,4.3 77.5,5.1 79.0,5.3 80.6,4.5 82.1,6.1 83.7,7.8 85.2,7.1 86.8,5.3 88.3,4.5 89.9,3.9 91.4,2.0 93.0,2.7 94.5,2.0 96.1,3.9 97.6,3.5 99.2,3.0 100.7,3.5 102.3,4.1 103.8,4.1 105.4,4.7 106.9,5.5 108.5,4.1 110.0,2.9" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">手套武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥10.62</td>
+          <td class="num up" data-label="24h">+0.8%</td>
+          <td class="num up" data-label="7d">+17.3%</td>
+          <td class="num " data-label="z-score">+1.83</td>
+          <td class="num" data-label="在售">296</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.1 1.5,26.0 3.1,25.5 4.6,26.0 6.2,24.3 7.7,24.1 9.3,24.1 10.8,23.8 12.4,22.5 13.9,21.7 15.5,20.8 17.0,21.5 18.6,21.5 20.1,20.8 21.7,21.3 23.2,21.0 24.8,19.3 26.3,20.0 27.9,18.9 29.4,18.4 31.0,18.4 32.5,17.0 34.1,16.5 35.6,17.9 37.2,16.7 38.7,17.0 40.3,17.4 41.8,16.7 43.4,17.5 44.9,16.8 46.5,15.3 48.0,14.8 49.6,14.9 51.1,15.1 52.7,15.3 54.2,15.8 55.8,15.1 57.3,14.9 58.9,14.3 60.4,14.3 62.0,13.6 63.5,13.6 65.1,12.2 66.6,12.2 68.2,12.0 69.7,10.5 71.3,9.4 72.8,9.9 74.4,10.3 75.9,9.6 77.5,10.1 79.0,8.9 80.6,7.5 82.1,7.0 83.7,5.3 85.2,5.8 86.8,4.8 88.3,5.3 89.9,4.6 91.4,3.4 93.0,3.4 94.5,4.2 96.1,4.8 97.6,4.8 99.2,5.8 100.7,4.8 102.3,4.1 103.8,4.8 105.4,3.9 106.9,2.3 108.5,2.9 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">裂网大行动武器箱<span class="sub">箱子</span></td>
+          <td class="num" data-label="现价">¥98.67</td>
+          <td class="num up" data-label="24h">+0.8%</td>
+          <td class="num up" data-label="7d">+22.0%</td>
+          <td class="num " data-label="z-score">+2.19</td>
+          <td class="num" data-label="在售">65</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,24.6 3.1,24.0 4.6,22.4 6.2,22.2 7.7,22.2 9.3,21.4 10.8,23.6 12.4,22.7 13.9,23.6 15.5,22.3 17.0,21.5 18.6,21.2 20.1,20.7 21.7,21.8 23.2,22.6 24.8,22.8 26.3,23.5 27.9,23.0 29.4,23.6 31.0,23.6 32.5,23.1 34.1,21.7 35.6,21.9 37.2,21.8 38.7,22.1 40.3,21.3 41.8,19.7 43.4,18.9 44.9,18.1 46.5,17.9 48.0,18.0 49.6,18.1 51.1,18.3 52.7,17.7 54.2,17.3 55.8,16.6 57.3,17.1 58.9,15.3 60.4,13.8 62.0,13.5 63.5,13.0 65.1,13.6 66.6,12.4 68.2,12.0 69.7,10.5 71.3,9.0 72.8,9.1 74.4,7.7 75.9,5.9 77.5,6.3 79.0,5.0 80.6,6.6 82.1,6.7 83.7,6.3 85.2,4.2 86.8,4.1 88.3,3.6 89.9,2.0 91.4,2.6 93.0,3.6 94.5,3.5 96.1,5.3 97.6,6.1 99.2,5.2 100.7,5.8 102.3,5.1 103.8,4.9 105.4,4.2 106.9,4.2 108.5,2.8 110.0,2.1" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">AK-47 | 板岩<span class="sub">步枪</span></td>
+          <td class="num" data-label="现价">¥2,544.78</td>
+          <td class="num down" data-label="24h">-5.4%</td>
+          <td class="num down" data-label="7d">-11.6%</td>
+          <td class="num zhi" data-label="z-score">-4.15</td>
+          <td class="num" data-label="在售">2653</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.4 1.5,2.1 3.1,4.0 4.6,3.2 6.2,2.9 7.7,2.6 9.3,2.5 10.8,2.4 12.4,2.0 13.9,3.9 15.5,6.3 17.0,6.1 18.6,5.6 20.1,7.4 21.7,8.6 23.2,9.2 24.8,8.2 26.3,6.8 27.9,6.3 29.4,7.5 31.0,7.4 32.5,6.8 34.1,5.0 35.6,4.7 37.2,5.4 38.7,4.1 40.3,3.9 41.8,5.6 43.4,7.5 44.9,8.2 46.5,7.8 48.0,8.3 49.6,9.5 51.1,10.0 52.7,11.5 54.2,12.7 55.8,13.1 57.3,12.3 58.9,10.7 60.4,9.6 62.0,9.2 63.5,9.8 65.1,8.4 66.6,10.3 68.2,11.2 69.7,10.7 71.3,10.9 72.8,9.8 74.4,8.6 75.9,8.9 77.5,9.8 79.0,9.3 80.6,9.0 82.1,10.6 83.7,13.0 85.2,14.7 86.8,14.2 88.3,15.2 89.9,14.5 91.4,14.2 93.0,15.6 94.5,15.7 96.1,17.2 97.6,17.3 99.2,18.4 100.7,20.3 102.3,20.6 103.8,22.8 105.4,22.7 106.9,24.4 108.5,24.7 110.0,26.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">AK-47 | 精英之作<span class="sub">步枪</span></td>
+          <td class="num" data-label="现价">¥42.83</td>
+          <td class="num up" data-label="24h">+3.0%</td>
+          <td class="num up" data-label="7d">+16.2%</td>
+          <td class="num " data-label="z-score">+1.81</td>
+          <td class="num" data-label="在售">436</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,25.1 3.1,24.4 4.6,23.9 6.2,23.4 7.7,24.5 9.3,24.6 10.8,22.9 12.4,21.3 13.9,21.7 15.5,18.9 17.0,17.5 18.6,18.5 20.1,17.7 21.7,16.3 23.2,15.8 24.8,15.7 26.3,14.3 27.9,13.7 29.4,13.2 31.0,12.8 32.5,12.0 34.1,11.4 35.6,9.7 37.2,9.1 38.7,12.1 40.3,12.7 41.8,11.9 43.4,12.2 44.9,11.6 46.5,13.6 48.0,15.4 49.6,15.1 51.1,14.5 52.7,14.3 54.2,13.4 55.8,13.2 57.3,13.9 58.9,12.8 60.4,14.1 62.0,12.4 63.5,12.0 65.1,11.6 66.6,12.6 68.2,12.9 69.7,13.9 71.3,14.8 72.8,14.8 74.4,15.3 75.9,15.4 77.5,12.5 79.0,12.8 80.6,12.9 82.1,12.5 83.7,12.2 85.2,11.7 86.8,9.0 88.3,6.8 89.9,6.7 91.4,8.8 93.0,9.3 94.5,7.4 96.1,7.0 97.6,7.1 99.2,6.9 100.7,4.7 102.3,5.2 103.8,4.7 105.4,4.4 106.9,3.7 108.5,4.1 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">M4A4 | 龙王<span class="sub">步枪</span></td>
+          <td class="num" data-label="现价">¥554.11</td>
+          <td class="num down" data-label="24h">-0.7%</td>
+          <td class="num down" data-label="7d">-3.1%</td>
+          <td class="num " data-label="z-score">-1.38</td>
+          <td class="num" data-label="在售">36</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,2.7 1.5,2.0 3.1,5.5 4.6,5.0 6.2,2.3 7.7,2.0 9.3,3.7 10.8,6.0 12.4,7.3 13.9,6.8 15.5,7.8 17.0,8.3 18.6,9.4 20.1,14.4 21.7,14.5 23.2,16.5 24.8,20.9 26.3,19.8 27.9,19.1 29.4,20.1 31.0,19.9 32.5,19.7 34.1,20.8 35.6,22.8 37.2,21.9 38.7,22.1 40.3,21.7 41.8,23.0 43.4,21.6 44.9,22.2 46.5,20.8 48.0,19.4 49.6,18.4 51.1,16.4 52.7,17.5 54.2,17.0 55.8,17.6 57.3,19.1 58.9,19.6 60.4,20.3 62.0,19.5 63.5,21.0 65.1,21.4 66.6,20.8 68.2,21.7 69.7,23.9 71.3,25.2 72.8,26.0 74.4,24.9 75.9,25.7 77.5,24.8 79.0,23.6 80.6,20.4 82.1,20.5 83.7,18.4 85.2,15.2 86.8,15.3 88.3,14.0 89.9,12.5 91.4,12.0 93.0,11.9 94.5,11.4 96.1,11.5 97.6,10.4 99.2,10.9 100.7,11.8 102.3,11.1 103.8,11.0 105.4,13.4 106.9,14.4 108.5,13.9 110.0,14.0" fill="none" stroke="#2f9e44" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">AWP | 树蝰<span class="sub">狙击枪</span></td>
+          <td class="num" data-label="现价">¥1,706.28</td>
+          <td class="num up" data-label="24h">+3.4%</td>
+          <td class="num up" data-label="7d">+15.4%</td>
+          <td class="num " data-label="z-score">+2.27</td>
+          <td class="num" data-label="在售">4319</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.3 1.5,24.6 3.1,24.5 4.6,25.0 6.2,24.6 7.7,24.4 9.3,24.4 10.8,26.0 12.4,25.2 13.9,25.2 15.5,25.1 17.0,25.5 18.6,24.8 20.1,25.0 21.7,24.9 23.2,24.5 24.8,25.0 26.3,25.2 27.9,24.3 29.4,23.0 31.0,22.8 32.5,22.0 34.1,21.5 35.6,22.1 37.2,21.9 38.7,22.1 40.3,21.7 41.8,20.9 43.4,19.8 44.9,19.4 46.5,18.1 48.0,16.8 49.6,16.3 51.1,15.9 52.7,14.9 54.2,13.7 55.8,13.9 57.3,13.5 58.9,11.8 60.4,12.0 62.0,13.4 63.5,13.7 65.1,13.8 66.6,11.7 68.2,11.2 69.7,10.9 71.3,10.6 72.8,10.2 74.4,10.5 75.9,9.6 77.5,7.9 79.0,8.1 80.6,8.1 82.1,9.0 83.7,8.5 85.2,9.0 86.8,9.2 88.3,8.7 89.9,8.5 91.4,8.8 93.0,8.3 94.5,9.0 96.1,8.9 97.6,8.1 99.2,7.7 100.7,6.5 102.3,5.1 103.8,6.0 105.4,4.9 106.9,4.7 108.5,2.1 110.0,2.0" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">USP-S | 脑皮层<span class="sub">手枪</span></td>
+          <td class="num" data-label="现价">¥8.02</td>
+          <td class="num down" data-label="24h">-0.4%</td>
+          <td class="num up" data-label="7d">+3.8%</td>
+          <td class="num " data-label="z-score">+1.67</td>
+          <td class="num" data-label="在售">1118</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,26.0 1.5,17.8 3.1,17.8 4.6,19.2 6.2,20.0 7.7,17.0 9.3,14.0 10.8,11.0 12.4,6.5 13.9,11.8 15.5,14.8 17.0,11.8 18.6,12.5 20.1,14.0 21.7,14.8 23.2,8.0 24.8,4.3 26.3,4.3 27.9,3.5 29.4,3.5 31.0,8.8 32.5,8.0 34.1,7.3 35.6,7.3 37.2,5.8 38.7,9.5 40.3,11.8 41.8,13.2 43.4,15.5 44.9,13.2 46.5,11.0 48.0,10.3 49.6,9.5 51.1,14.8 52.7,16.2 54.2,14.8 55.8,10.3 57.3,8.0 58.9,8.0 60.4,5.8 62.0,3.5 63.5,5.0 65.1,3.5 66.6,3.5 68.2,5.8 69.7,2.0 71.3,10.3 72.8,10.3 74.4,8.0 75.9,9.5 77.5,8.0 79.0,6.5 80.6,6.5 82.1,8.0 83.7,13.2 85.2,9.5 86.8,8.8 88.3,8.8 89.9,6.5 91.4,7.3 93.0,8.0 94.5,9.5 96.1,8.0 97.6,7.3 99.2,9.5 100.7,11.0 102.3,11.0 103.8,8.8 105.4,12.5 106.9,10.3 108.5,10.3 110.0,10.3" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">MAC-10 | 霓虹骑士<span class="sub">冲锋枪</span></td>
+          <td class="num" data-label="现价">¥222.17</td>
+          <td class="num down" data-label="24h">-2.8%</td>
+          <td class="num up" data-label="7d">+10.2%</td>
+          <td class="num " data-label="z-score">+2.15</td>
+          <td class="num" data-label="在售">1</td>
+          <td class="spark" data-label="60 日走势"><svg width="110" height="28" viewBox="0 0 110 28" preserveAspectRatio="none" aria-label="60 日走势"><polyline points="0.0,25.7 1.5,26.0 3.1,25.6 4.6,25.1 6.2,26.0 7.7,25.2 9.3,25.5 10.8,24.8 12.4,23.7 13.9,24.1 15.5,24.4 17.0,24.7 18.6,24.1 20.1,23.4 21.7,23.6 23.2,23.0 24.8,23.0 26.3,21.3 27.9,21.6 29.4,20.0 31.0,17.8 32.5,15.7 34.1,15.5 35.6,13.2 37.2,11.9 38.7,10.1 40.3,10.3 41.8,11.0 43.4,10.5 44.9,12.3 46.5,13.7 48.0,13.2 49.6,12.4 51.1,12.6 52.7,12.0 54.2,12.5 55.8,11.5 57.3,11.7 58.9,12.1 60.4,11.6 62.0,11.6 63.5,11.3 65.1,10.2 66.6,11.0 68.2,10.4 69.7,10.4 71.3,9.7 72.8,9.0 74.4,7.9 75.9,6.1 77.5,6.3 79.0,6.2 80.6,7.5 82.1,7.3 83.7,6.1 85.2,5.6 86.8,5.8 88.3,5.5 89.9,4.2 91.4,3.3 93.0,2.8 94.5,2.0 96.1,3.0 97.6,2.3 99.2,4.0 100.7,5.6 102.3,4.0 103.8,3.5 105.4,5.1 106.9,6.4 108.5,7.5 110.0,8.1" fill="none" stroke="#d9480f" stroke-width="1.6" stroke-linejoin="round"/></svg></td>
         </tr></tbody>
   </table></div>
 
@@ -577,8 +844,8 @@
         <tr class="arb-yes">
           <td class="name" data-label="">M4A1-S | 印花集
             <span class="sub">步枪 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">网易 BUFF ¥9,388.26
-            <span class="arrow">→</span>Steam 社区市场 ¥15,142.36</td>
+          <td class="route" data-label="买入 → 卖出">网易 BUFF ¥178.96
+            <span class="arrow">→</span>Steam 社区市场 ¥288.64</td>
           <td class="num muted" data-label="名义价差">+61.3%</td>
           <td class="num arb-ok" data-label="扣费后">+40.2%</td>
           <td class="num muted" data-label="费损">−21.0pt</td>
@@ -588,8 +855,8 @@
         <tr class="arb-yes">
           <td class="name" data-label="">M4A4 | 咆哮
             <span class="sub">步枪 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">网易 BUFF ¥1,800.67
-            <span class="arrow">→</span>Steam 社区市场 ¥2,400.89</td>
+          <td class="route" data-label="买入 → 卖出">网易 BUFF ¥71.80
+            <span class="arrow">→</span>Steam 社区市场 ¥95.73</td>
           <td class="num muted" data-label="名义价差">+33.3%</td>
           <td class="num arb-ok" data-label="扣费后">+15.9%</td>
           <td class="num muted" data-label="费损">−17.4pt</td>
@@ -597,90 +864,90 @@
           <td data-label="结论"><span class="tag yes">可考虑</span></td>
         </tr>
         <tr class="">
+          <td class="name" data-label="">棱彩2号武器箱
+            <span class="sub">箱子 · buff/steam</span></td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥2.12
+            <span class="arrow">→</span>网易 BUFF ¥2.19</td>
+          <td class="num muted" data-label="名义价差">+3.3%</td>
+          <td class="num " data-label="扣费后">+1.9%</td>
+          <td class="num muted" data-label="费损">−1.4pt</td>
+          <td class="num muted" data-label="挂刀">—</td>
+          <td data-label="结论"><span class="tag no">不足阈值</span></td>
+        </tr>
+        <tr class="">
+          <td class="name" data-label="">蛇噬武器箱
+            <span class="sub">箱子 · buff/steam</span></td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥1.26
+            <span class="arrow">→</span>网易 BUFF ¥1.30</td>
+          <td class="num muted" data-label="名义价差">+3.2%</td>
+          <td class="num " data-label="扣费后">+1.6%</td>
+          <td class="num muted" data-label="费损">−1.6pt</td>
+          <td class="num muted" data-label="挂刀">—</td>
+          <td data-label="结论"><span class="tag no">不足阈值</span></td>
+        </tr>
+        <tr class="">
+          <td class="name" data-label="">后坐力武器箱
+            <span class="sub">箱子 · buff/steam</span></td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥2.65
+            <span class="arrow">→</span>网易 BUFF ¥2.73</td>
+          <td class="num muted" data-label="名义价差">+3.0%</td>
+          <td class="num " data-label="扣费后">+1.5%</td>
+          <td class="num muted" data-label="费损">−1.5pt</td>
+          <td class="num muted" data-label="挂刀">—</td>
+          <td data-label="结论"><span class="tag no">不足阈值</span></td>
+        </tr>
+        <tr class="">
+          <td class="name" data-label="">手套武器箱
+            <span class="sub">箱子 · buff/steam</span></td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥10.62
+            <span class="arrow">→</span>网易 BUFF ¥10.94</td>
+          <td class="num muted" data-label="名义价差">+3.0%</td>
+          <td class="num " data-label="扣费后">+1.5%</td>
+          <td class="num muted" data-label="费损">−1.5pt</td>
+          <td class="num muted" data-label="挂刀">—</td>
+          <td data-label="结论"><span class="tag no">不足阈值</span></td>
+        </tr>
+        <tr class="">
+          <td class="name" data-label="">USP-S | 脑皮层
+            <span class="sub">手枪 · buff/steam</span></td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥8.02
+            <span class="arrow">→</span>网易 BUFF ¥8.26</td>
+          <td class="num muted" data-label="名义价差">+3.0%</td>
+          <td class="num " data-label="扣费后">+1.5%</td>
+          <td class="num muted" data-label="费损">−1.5pt</td>
+          <td class="num muted" data-label="挂刀">—</td>
+          <td data-label="结论"><span class="tag no">不足阈值</span></td>
+        </tr>
+        <tr class="">
+          <td class="name" data-label="">反冲武器箱
+            <span class="sub">箱子 · buff/steam</span></td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥2.69
+            <span class="arrow">→</span>网易 BUFF ¥2.77</td>
+          <td class="num muted" data-label="名义价差">+3.0%</td>
+          <td class="num " data-label="扣费后">+1.5%</td>
+          <td class="num muted" data-label="费损">−1.5pt</td>
+          <td class="num muted" data-label="挂刀">—</td>
+          <td data-label="结论"><span class="tag no">不足阈值</span></td>
+        </tr>
+        <tr class="">
+          <td class="name" data-label="">英勇大行动武器箱
+            <span class="sub">箱子 · buff/steam</span></td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥19.61
+            <span class="arrow">→</span>网易 BUFF ¥20.20</td>
+          <td class="num muted" data-label="名义价差">+3.0%</td>
+          <td class="num " data-label="扣费后">+1.5%</td>
+          <td class="num muted" data-label="费损">−1.5pt</td>
+          <td class="num muted" data-label="挂刀">—</td>
+          <td data-label="结论"><span class="tag no">不足阈值</span></td>
+        </tr>
+        <tr class="">
           <td class="name" data-label="">AK-47 | 红线
             <span class="sub">步枪 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥1,605.31
-            <span class="arrow">→</span>网易 BUFF ¥1,653.47</td>
+          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥81.11
+            <span class="arrow">→</span>网易 BUFF ¥83.55</td>
           <td class="num muted" data-label="名义价差">+3.0%</td>
           <td class="num " data-label="扣费后">+1.5%</td>
           <td class="num muted" data-label="费损">−1.5pt</td>
-          <td class="num muted" data-label="挂刀">—</td>
-          <td data-label="结论"><span class="tag no">不足阈值</span></td>
-        </tr>
-        <tr class="">
-          <td class="name" data-label="">AK-47 | 火蛇
-            <span class="sub">步枪 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥8,798.30
-            <span class="arrow">→</span>网易 BUFF ¥9,062.25</td>
-          <td class="num muted" data-label="名义价差">+3.0%</td>
-          <td class="num " data-label="扣费后">+1.5%</td>
-          <td class="num muted" data-label="费损">−1.5pt</td>
-          <td class="num muted" data-label="挂刀">—</td>
-          <td data-label="结论"><span class="tag no">不足阈值</span></td>
-        </tr>
-        <tr class="">
-          <td class="name" data-label="">AWP | 巨龙传说
-            <span class="sub">狙击枪 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥36,067.42
-            <span class="arrow">→</span>网易 BUFF ¥37,149.45</td>
-          <td class="num muted" data-label="名义价差">+3.0%</td>
-          <td class="num " data-label="扣费后">+1.5%</td>
-          <td class="num muted" data-label="费损">−1.5pt</td>
-          <td class="num muted" data-label="挂刀">—</td>
-          <td data-label="结论"><span class="tag no">不足阈值</span></td>
-        </tr>
-        <tr class="">
-          <td class="name" data-label="">★ 爪子刀 | 多普勒
-            <span class="sub">匕首 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥1,796.87
-            <span class="arrow">→</span>网易 BUFF ¥1,850.78</td>
-          <td class="num muted" data-label="名义价差">+3.0%</td>
-          <td class="num " data-label="扣费后">+1.5%</td>
-          <td class="num muted" data-label="费损">−1.5pt</td>
-          <td class="num muted" data-label="挂刀">—</td>
-          <td data-label="结论"><span class="tag no">不足阈值</span></td>
-        </tr>
-        <tr class="">
-          <td class="name" data-label="">★ 蝴蝶刀 | 渐变之色
-            <span class="sub">匕首 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥4,313.21
-            <span class="arrow">→</span>网易 BUFF ¥4,442.61</td>
-          <td class="num muted" data-label="名义价差">+3.0%</td>
-          <td class="num " data-label="扣费后">+1.5%</td>
-          <td class="num muted" data-label="费损">−1.6pt</td>
-          <td class="num muted" data-label="挂刀">—</td>
-          <td data-label="结论"><span class="tag no">不足阈值</span></td>
-        </tr>
-        <tr class="">
-          <td class="name" data-label="">★ 运动手套 | 潘多拉之盒
-            <span class="sub">手套 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥1,432.26
-            <span class="arrow">→</span>网易 BUFF ¥1,475.23</td>
-          <td class="num muted" data-label="名义价差">+3.0%</td>
-          <td class="num " data-label="扣费后">+1.5%</td>
-          <td class="num muted" data-label="费损">−1.6pt</td>
-          <td class="num muted" data-label="挂刀">—</td>
-          <td data-label="结论"><span class="tag no">不足阈值</span></td>
-        </tr>
-        <tr class="">
-          <td class="name" data-label="">印花 | Titan (闪亮) 2014
-            <span class="sub">印花 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥810.54
-            <span class="arrow">→</span>网易 BUFF ¥834.86</td>
-          <td class="num muted" data-label="名义价差">+3.0%</td>
-          <td class="num " data-label="扣费后">+1.5%</td>
-          <td class="num muted" data-label="费损">−1.5pt</td>
-          <td class="num muted" data-label="挂刀">—</td>
-          <td data-label="结论"><span class="tag no">不足阈值</span></td>
-        </tr>
-        <tr class="">
-          <td class="name" data-label="">裂空武器箱
-            <span class="sub">箱子 · buff/steam</span></td>
-          <td class="route" data-label="买入 → 卖出">Steam 社区市场 ¥1,451.51
-            <span class="arrow">→</span>网易 BUFF ¥1,495.06</td>
-          <td class="num muted" data-label="名义价差">+3.0%</td>
-          <td class="num " data-label="扣费后">+1.5%</td>
-          <td class="num muted" data-label="费损">−1.6pt</td>
           <td class="num muted" data-label="挂刀">—</td>
           <td data-label="结论"><span class="tag no">不足阈值</span></td>
         </tr></tbody>
@@ -689,8 +956,8 @@
   「扣费后」才是买入成本与卖出净收入之差。费损 = 两者相差的百分点。
   「挂刀」= 买入成本 ÷ Steam 卖出后实得余额，数字越小越划算。</p>
 
-  <h2 id="sig-all">全部信号 <span class="n">（最近 8 条）</span></h2>
-  <ul class="sig"><li><span class='lv strong'>强</span><span class='stime'>11-30 09:42</span>AK-47 | 红线 24 小时跌 10.5%，现价 ¥1605.31</li><li><span class='lv notice'>提示</span><span class='stime'>11-30 09:42</span>AK-47 | 红线 交易冷却将在 12 小时内解除，可考虑出手</li><li><span class='lv strong'>强</span><span class='stime'>11-30 09:42</span>AK-47 | 红线 持仓浮亏 -15.5%（成本 ¥1900.54，现价 ¥1605.31）</li><li><span class='lv strong'>强</span><span class='stime'>11-30 09:42</span>AK-47 | 二西莫夫 7 天涨 38.5% 且在售量降 61%，疑似扫货</li><li><span class='lv watch'>观察</span><span class='stime'>11-30 09:42</span>AK-47 | 二西莫夫 价格高于 30 日均线 2.9 个标准差（均线 ¥2154.89，现价 ¥2710.09）</li><li><span class='lv watch'>观察</span><span class='stime'>11-30 09:42</span>AK-47 | 火蛇 价格高于 30 日均线 6.7 个标准差（均线 ¥5895.81，现价 ¥8798.30）</li><li><span class='lv notice'>提示</span><span class='stime'>11-30 09:42</span>M4A4 | 咆哮 跨平台扣费后仍有 15.9% 价差：网易 BUFF ¥1800.67 买入 → Steam 社区市场 ¥2400.89 卖出，净 ¥+287.07（名义 33.3%，手续费吃掉 17.4 个点）；折合 Steam 余额 86.2 折（¥2087.74）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li><li><span class='lv notice'>提示</span><span class='stime'>11-30 09:42</span>M4A1-S | 印花集 跨平台扣费后仍有 40.2% 价差：网易 BUFF ¥9388.26 买入 → Steam 社区市场 ¥15142.36 卖出，净 ¥+3779.02（名义 61.3%，手续费吃掉 21.0 个点）；折合 Steam 余额 71.3 折（¥13167.28）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li></ul>
+  <h2 id="sig-all">全部信号 <span class="n">（最近 9 条）</span></h2>
+  <ul class="sig"><li><span class='lv strong'>强</span><span class='stime'>11-30 10:06</span>AK-47 | 红线 24 小时跌 11.6%，现价 ¥81.11</li><li><span class='lv notice'>提示</span><span class='stime'>11-30 10:06</span>AK-47 | 红线 交易冷却将在 12 小时内解除，可考虑出手</li><li><span class='lv strong'>强</span><span class='stime'>11-30 10:06</span>AK-47 | 红线 持仓浮亏 -15.5%（成本 ¥96.03，现价 ¥81.11）</li><li><span class='lv strong'>强</span><span class='stime'>11-30 10:06</span>AK-47 | 二西莫夫 7 天涨 34.6% 且在售量降 61%，疑似扫货</li><li><span class='lv watch'>观察</span><span class='stime'>11-30 10:06</span>AK-47 | 二西莫夫 价格高于 30 日均线 3.0 个标准差（均线 ¥18.13，现价 ¥23.89）</li><li><span class='lv watch'>观察</span><span class='stime'>11-30 10:06</span>AK-47 | 火蛇 价格高于 30 日均线 6.0 个标准差（均线 ¥59.21，现价 ¥97.20）</li><li><span class='lv notice'>提示</span><span class='stime'>11-30 10:06</span>M4A4 | 咆哮 跨平台扣费后仍有 15.9% 价差：网易 BUFF ¥71.80 买入 → Steam 社区市场 ¥95.73 卖出，净 ¥+11.45（名义 33.3%，手续费吃掉 17.4 个点）；折合 Steam 余额 86.2 折（¥83.25）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li><li><span class='lv notice'>提示</span><span class='stime'>11-30 10:06</span>M4A1-S | 印花集 跨平台扣费后仍有 40.2% 价差：网易 BUFF ¥178.96 买入 → Steam 社区市场 ¥288.64 卖出，净 ¥+72.03（名义 61.3%，手续费吃掉 21.0 个点）；折合 Steam 余额 71.3 折（¥250.99）；需持有 7 天，最早 2026-12-07 可卖；Steam 余额不可提现，只能在 Steam 内消费</li><li><span class='lv watch'>观察</span><span class='stime'>11-30 10:06</span>AK-47 | 板岩 价格低于 30 日均线 4.1 个标准差（均线 ¥2851.76，现价 ¥2544.78）</li></ul>
 
   <footer>
     <div>推送状态：<span class='muted'>尚未成功推送过</span></div>
