@@ -58,6 +58,7 @@ collector/
     003_alert.sql     推送日志（谁送达到、谁失败过）
 scripts/
   resolve_buff_ids.py  批量解析 BUFF goods_id 并回填标的池
+  setup_buff.py        一条命令配 Cookie：校验 → 写 .env → 回填 ID → Secret 命令
   probe_uu_sign.py     探测悠悠签名的两种候选算法
 tests/
   test_fees.py         手续费模型 17 个用例（含 5 个公开费率对照点）
@@ -70,6 +71,8 @@ tests/
   test_cross_section.py 分位同分 / 信号方向 / 退化剔除 / 超时排除 19 个用例
   test_smallcap.py     回本涨幅口径 / √t 缩放 / 预算池 / 基准不全池 27 个用例
   test_uu_sign.py      签名串构造 / 探测归类 / 脏值丢弃 22 个用例
+  test_setup_buff.py   Cookie 结构校验 / .env 读写 / 探测判定 33 个用例
+  test_buff_parse.py   BUFF 两种响应结构（新/旧）解析 15 个用例
   test_alert.py        渠道请求 / 200 包错误码 / 静默窗口 / 去重 / 截断 30 个用例
   test_mobile.py       每格都有字段名 / 窄屏壳 / 过期红条 / 图标与 manifest 16 个用例
   fixtures/            BUFF / 通用平台响应夹具
@@ -93,7 +96,9 @@ BUFF 折价套利」六种行情，**断言 6 条规则全部命中**，同时�
 顺带跑一遍特征面板与质量闸门，最后生成 `docs/index.html`。
 
 ```bash
-python -m unittest discover -s tests    # 215 个用例，全部离线，不需要 Cookie 和网络
+python -m unittest discover -s tests    # 300 个用例，全部离线，不需要 Cookie 和网络
+python -m collector.run --buff-check                      # 采集链自检：探 3 个标的，退出码即结论
+python scripts/setup_buff.py --write-env                  # 配 Cookie + 回填 goods_id（一次性）
 python -m collector.run --dataset --db data/selftest.db   # 导面板 + 跑质量闸门
 python -m collector.run --rank --db data/selftest.db      # 今日横截面：谁相对最便宜
 python -m collector.run --rank --db data/selftest.db --budget 300   # 只排买得起的
