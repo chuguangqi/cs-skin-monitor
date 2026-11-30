@@ -63,7 +63,7 @@ def build(conn) -> str:
           <td class="num">¥{st['last']:,.2f}</td>
           <td class="num {_cls(st['chg_24h'])}">{_fmt(st['chg_24h'])}</td>
           <td class="num {_cls(st['chg_7d'])}">{_fmt(st['chg_7d'])}</td>
-          <td class="num {'up' if st['zscore'] > 0 else 'down'}">{st['zscore']:+.2f}</td>
+          <td class="num {'zhi' if abs(st['zscore']) >= config.TH_ZSCORE else ''}">{st['zscore']:+.2f}</td>
           <td class="num">{st['sell_cnt'] if st['sell_cnt'] is not None else '—'}</td>
           <td>{_spark(st['spark'])}</td>
         </tr>""")
@@ -103,6 +103,7 @@ def build(conn) -> str:
   .name .sub {{ display:block; color:var(--muted); font-size:11px; font-weight:400; }}
   .num {{ font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }}
   .up {{ color:var(--up); }} .down {{ color:var(--down); }} .flat {{ color:var(--muted); }}
+  .zhi {{ font-weight:700; color:#5f3dc4; }}
   .muted {{ color:var(--muted); }}
   h2 {{ font-size:14px; margin:22px 0 8px; }}
   ul.sig {{ list-style:none; padding:0; margin:0; background:var(--card);
