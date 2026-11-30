@@ -149,9 +149,9 @@
 </style></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
-    <div class="stamp">更新于 2026-11-30 20:58 · 2.9 小时前</div>
+    <div class="stamp">更新于 2026-11-30 21:20 · 3.2 小时前</div>
   </div>
-  <div class="banner warn">⚠️ 当前为自测合成数据，仅用于验证链路，不是真实行情。真实数据在 Actions 跑完 --fetch 后覆盖本页。</div>
+  <div class="banner warn">⚠️ 当前为自测合成数据，仅用于验证链路，不是真实行情。真实数据在 Actions 跑完 --fetch 后覆盖本页。</div><div class="banner bad"><b>数据已 3.2 小时前未更新</b>（最后一次成功采集：2026-11-30 10:06）。下面的价格不是最新的。常见原因：Actions 被停用 / BUFF Cookie 过期 / 源站限流。超过 3 小时没成功采集即判为过期。</div>
   <div class="lead">
     <div class="box">
       <div class="k">今日相对最便宜</div>
@@ -165,7 +165,7 @@
     </div>
     <div class="box">
       <div class="k">数据时效</div>
-      <div class="v ">2.9 小时前</div>
+      <div class="v up">3.2 小时前</div>
       <div class="s">阈值 3 小时</div>
     </div>
   </div>
@@ -354,6 +354,80 @@
   等权是刻意的——一个时点几十条观测拟合不出可信权重，等权至少让每一分都能追到来源。
   <br><b>这是同一时点的相对便宜程度，不是涨跌预测。</b>价格便宜可以更便宜；
   「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。</p>
+
+  <h2 id="ev">期望值：值不值得占 14 天资金 <span class="n">（门槛 4.1 bp/天 ≈ 15% 年化）</span></h2><p class="hint">bp = 万分之一。这一节把「便宜」换算成<b>扣完手续费后每天赚几个基点</b>，所以能和租赁、事件其它玩法放在同一把尺子上比。低于门槛意味着：这笔钱占 14 天，还不如躺在余额里。</p><div class="banner warn">⚠️ 锚点 3/6（还差 3 个 ≈ 42 天），结论暂不可用。下面的桶均值只作方向参考，不进门槛判定。</div><div class="banner bad">信号方向 ✗ 便宜桶 − 贵桶 = -95.7 bp/天｜样本内便宜桶反而更亏，横截面分只能当描述看，不能当买入依据</div><div class="tw"><table><thead><tr><th>分桶（按当日排名）</th><th class="num">样本</th><th class="num">实测 14 天净收益</th><th class="num">收缩后</th><th class="num">折算</th></tr></thead><tbody>
+        <tr>
+          <td class="name" data-label="">便宜
+            <span class="sub"><span class='tag warn'>样本少</span></span></td>
+          <td class="num" data-label="样本">40（独立≈20）</td>
+          <td class="num" data-label="实测均值">-10.16%</td>
+          <td class="num" data-label="收缩后">-6.47%</td>
+          <td class="num down" data-label="bp/天">-46.2</td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">中间
+            <span class="sub"><span class='tag warn'>样本少</span></span></td>
+          <td class="num" data-label="样本">41（独立≈20）</td>
+          <td class="num" data-label="实测均值">+3.03%</td>
+          <td class="num" data-label="收缩后">+2.33%</td>
+          <td class="num up" data-label="bp/天">+16.6</td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">贵
+            <span class="sub"><span class='tag warn'>样本少</span></span></td>
+          <td class="num" data-label="样本">39（独立≈20）</td>
+          <td class="num" data-label="实测均值">+10.01%</td>
+          <td class="num" data-label="收缩后">+6.92%</td>
+          <td class="num up" data-label="bp/天">+49.5</td>
+        </tr></tbody></table></div><div class="tw"><table><thead><tr><th>按分数（期望方向未成立，暂不按期望排）排</th><th class="num">单价</th><th class="num">横截面分</th><th class="num">bp/天</th><th>结论</th></tr></thead><tbody>
+        <tr>
+          <td class="name" data-label="">1. 裂空武器箱
+            <span class="sub">便宜</span></td>
+          <td class="num" data-label="单价">¥2.22</td>
+          <td class="num" data-label="横截面分">82.3</td>
+          <td class="num" data-label="bp/天">-46.2</td>
+          <td data-label="结论">样本不足（-46.2 bp/天，仅供参考）</td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">2. AWP | 永恒之枪
+            <span class="sub">便宜</span></td>
+          <td class="num" data-label="单价">¥8.48</td>
+          <td class="num" data-label="横截面分">79.8</td>
+          <td class="num" data-label="bp/天">-46.2</td>
+          <td data-label="结论">样本不足（-46.2 bp/天，仅供参考）</td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">3. 反冲武器箱
+            <span class="sub">便宜</span></td>
+          <td class="num" data-label="单价">¥2.77</td>
+          <td class="num" data-label="横截面分">74.4</td>
+          <td class="num" data-label="bp/天">-46.2</td>
+          <td data-label="结论">样本不足（-46.2 bp/天，仅供参考）</td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">4. M4A4 | 咆哮
+            <span class="sub">便宜</span></td>
+          <td class="num" data-label="单价">¥72</td>
+          <td class="num" data-label="横截面分">72.3</td>
+          <td class="num" data-label="bp/天">-46.2</td>
+          <td data-label="结论">样本不足（-46.2 bp/天，仅供参考）</td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">5. 棱彩2号武器箱
+            <span class="sub">便宜</span></td>
+          <td class="num" data-label="单价">¥2.19</td>
+          <td class="num" data-label="横截面分">69.0</td>
+          <td class="num" data-label="bp/天">-46.2</td>
+          <td data-label="结论">样本不足（-46.2 bp/天，仅供参考）</td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">6. 英勇大行动武器箱
+            <span class="sub">便宜</span></td>
+          <td class="num" data-label="单价">¥20</td>
+          <td class="num" data-label="横截面分">62.7</td>
+          <td class="num" data-label="bp/天">-46.2</td>
+          <td data-label="结论">样本不足（-46.2 bp/天，仅供参考）</td>
+        </tr></tbody></table></div>
 
   <h2 id="prices">全池价格 <span class="n">（40 个标的）</span></h2>
   <div class="tw"><table>

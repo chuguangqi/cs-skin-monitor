@@ -9,7 +9,7 @@
 import html
 from datetime import datetime, timezone
 
-from . import (compare, config, cross_section, fees, icons, indicators,
+from . import (compare, config, cross_section, ev, fees, icons, indicators,
                smallcap, store)
 
 LEVEL_CN = {"strong": "强", "notice": "提示", "watch": "观察"}
@@ -164,6 +164,91 @@ def _rank_table(res, limit: int = 12) -> str:
   等权是刻意的——一个时点几十条观测拟合不出可信权重，等权至少让每一分都能追到来源。
   <br><b>这是同一时点的相对便宜程度，不是涨跌预测。</b>价格便宜可以更便宜；
   「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。{deg}{exc}</p>"""
+
+
+def _ev_section(res: dict, limit: int = 6) -> str:
+    """期望值：上面那张横截面表说「谁便宜」，这一节说「便宜到值不值得占 14 天」。
+
+    两件事必须分开看。一个标的可以很便宜，但 14 天常规波动只有 2 个点，
+    扣掉 6.87% 的回本门槛后是净亏——名次再高也不该买。
+    """
+    gate = res.get("gate_bps") or ev.GATE_BPS
+    year = gate * 365 / 100
+    head = (f'<h2 id="ev">期望值：值不值得占 14 天资金 '
+            f'<span class="n">（门槛 {gate:.1f} bp/天 ≈ {year:.0f}% 年化）</span></h2>')
+
+    hint = ('<p class="hint">bp = 万分之一。这一节把「便宜」换算成'
+            '<b>扣完手续费后每天赚几个基点</b>，所以能和租赁、事件其它玩法放在同一把尺子上比。'
+            '低于门槛意味着：这笔钱占 14 天，还不如躺在余额里。</p>')
+
+    if not res.get("stats"):
+        return (head + hint +
+                f'<p class="muted empty">{_esc(res.get("reason") or "还没有 14 天标签")}。'
+                f'这一节要等采集跑满 {res.get("need_anchors", ev.MIN_ANCHORS)} 个锚点'
+                f'（约 {res.get("need_anchors", ev.MIN_ANCHORS) * res.get("horizon", 14)} 天）'
+                f'才有意义——14 天标签要等真过完 14 天，补不出来。</p>')
+
+    # ---- 样本状态。不够格时把「差多少」写在最上面，而不是把数字藏起来
+    warn = ""
+    if not res.get("ok"):
+        warn = (f'<div class="banner warn">⚠️ {_esc(res.get("reason") or "")}。'
+                f'下面的桶均值只作方向参考，不进门槛判定。</div>')
+    sig = res.get("signal") or {}
+    sig_icon = "✓" if sig.get("ok") else "✗"
+    spread = sig.get("spread_bps")
+    spread_txt = "—" if spread is None else f"{spread:+.1f}"
+    sig_cls = "ok" if sig.get("ok") else "bad"
+    sig_html = (f'<div class="banner {sig_cls}">信号方向 {sig_icon} '
+                f'便宜桶 − 贵桶 = {spread_txt} bp/天｜{_esc(sig.get("note") or "")}</div>')
+
+    # ---- 分桶表：从便宜往贵排，读的人从上往下看
+    trs = []
+    for st in reversed(res["stats"]):
+        ok = st["enough"]
+        mark = "<span class='tag ok'>够样本</span>" if ok else "<span class='tag warn'>样本少</span>"
+        raw = "—" if st["raw_net_pct"] is None else f"{st['raw_net_pct']:+.2f}%"
+        bps = st["bps_day"]
+        trs.append(f"""
+        <tr>
+          <td class="name" data-label="">{_esc(st['label'])}
+            <span class="sub">{mark}</span></td>
+          {_td("样本", f"{st['n']}（独立≈{st['effective']}）", "num")}
+          {_td("实测均值", raw, "num")}
+          {_td("收缩后", f"{st['mean_net_pct']:+.2f}%", "num")}
+          {_td("bp/天", "—" if bps is None else f"{bps:+.1f}",
+               "num " + ("up" if (bps or 0) > 0 else "down" if (bps or 0) < 0 else ""))}
+        </tr>""")
+    table = ('<div class="tw"><table><thead><tr>'
+             '<th>分桶（按当日排名）</th><th class="num">样本</th>'
+             '<th class="num">实测 14 天净收益</th><th class="num">收缩后</th>'
+             '<th class="num">折算</th></tr></thead>'
+             f'<tbody>{"".join(trs)}</tbody></table></div>')
+
+    # ---- 今日 Top：信号不健康时明确说是「按分数」而不是「按期望」
+    rows = res.get("rows") or []
+    order = "期望" if sig.get("ok") else "分数（期望方向未成立，暂不按期望排）"
+    trs = []
+    for i, r in enumerate(rows[:limit], 1):
+        cost = r.get("cost")
+        cost_txt = "—" if not cost else (f"¥{cost:,.2f}" if cost < 10 else f"¥{cost:,.0f}")
+        bps = r["bps_day"]
+        trs.append(f"""
+        <tr>
+          <td class="name" data-label="">{i}. {_esc(r['name'] or '')}
+            <span class="sub">{_esc(r['bucket_label'])}</span></td>
+          {_td("单价", cost_txt, "num")}
+          {_td("横截面分", "—" if r['score'] is None else f"{r['score']:.1f}", "num")}
+          {_td("bp/天", "—" if bps is None else f"{bps:+.1f}", "num")}
+          {_td("结论", ev.verdict(bps, gate, r["enough"]), "")}
+        </tr>""")
+    top = ('<div class="tw"><table><thead><tr>'
+           f'<th>按{order}排</th><th class="num">单价</th>'
+           '<th class="num">横截面分</th><th class="num">bp/天</th>'
+           '<th>结论</th></tr></thead>'
+           f'<tbody>{"".join(trs)}</tbody></table></div>') if trs else \
+        '<p class="muted empty">今日无可排序的标的。</p>'
+
+    return head + hint + warn + sig_html + table + top
 
 
 def _budget_section(res, plan, budget: float, limit: int = 10) -> str:
@@ -328,6 +413,12 @@ def build(conn) -> str:
     rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
                                 platform=config.LABEL_PLATFORM, items=items)
     rank_html = _rank_table(rk)
+
+    # 期望值必须和横截面同源（同一个 src / platform / horizon），
+    # 否则「谁便宜」和「值不值得」会基于两套数据各说各话。
+    ev_res = ev.build(conn, src=config.LABEL_SRC, platform=config.LABEL_PLATFORM,
+                      horizon=config.HORIZON_DAYS, items=items)
+    ev_html = _ev_section(ev_res)
 
     # 配置了预算才出这一节。默认 0 表示「不筛」，不是「预算为零」——
     # 否则每个没填预算的部署都会看到一句「买不起任何一件」。
@@ -539,6 +630,8 @@ def build(conn) -> str:
 
   <h2 id="rank">今日横截面：谁相对最便宜 <span class="n">（前 {min(12, len(rk.get('rows') or []))} 名 / 池 {rk.get('pool', 0)} 个）</span></h2>
   {rank_html}
+
+  {ev_html}
 
   <h2 id="prices">全池价格 <span class="n">（{len(items)} 个标的）</span></h2>
   <div class="tw"><table>

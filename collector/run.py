@@ -7,8 +7,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import (config, cross_section, dataset, indicators, notify, report, rules,
-               smallcap, store)
+from . import (config, cross_section, dataset, ev, indicators, notify, report,
+               rules, smallcap, store)
 from .cross_section import DEFAULT_WEIGHTS, SIGNAL_CN
 from .forecast import labels as labelmod
 from .rules import Signal
@@ -677,6 +677,55 @@ def cmd_dataset(args):
     return 0 if q["ok"] else 2
 
 
+def cmd_ev(args):
+    """统一期望值排序：横截面分 → 每天几个基点。"""
+    store.init_db()
+    with store.connect() as conn:
+        res = ev.build(conn, src=config.LABEL_SRC, platform=config.LABEL_PLATFORM,
+                       horizon=config.HORIZON_DAYS, buckets=args.buckets)
+
+    gate = res["gate_bps"]
+    print(f"[ev] 横截面分 → {res['horizon']} 天扣费净收益，"
+          f"门槛 {gate} bp/天（≈{gate * 365 / 100:.0f}% 年化）")
+    print(f"[ev] 样本：{res['anchors']} 个锚点 / {res['samples']} 条标签")
+    if res.get("market"):
+        print(f"[ev] 全池基准：净 {res['market']['mean_net_pct']:+.2f}%"
+              f" / 超额 {res['market']['mean_excess_pct']:+.2f}%")
+    if not res["ok"]:
+        print(f"[ev] ⚠ {res['reason']}")
+
+    print("[ev] 分桶期望（已向全池均值收缩）：")
+    for st in reversed(res["stats"]):
+        mark = "✓" if st["enough"] else "!"
+        raw = "—" if st["raw_net_pct"] is None else f"{st['raw_net_pct']:+.2f}%"
+        print(f"  {mark} {st['label']:<2} n={st['n']:<3} 独立≈{st['effective']:<3} "
+              f"实测 {raw:>7} → 收缩后 {st['mean_net_pct']:+.2f}%  = {st['bps_day']:+.1f} bp/天")
+
+    sig = res["signal"]
+    icon = "✓" if sig["ok"] else "✗"
+    spread = "—" if sig["spread_bps"] is None else f"{sig['spread_bps']:+.1f}"
+    print(f"[ev] 信号方向 {icon} 便宜−贵 = {spread} bp/天｜{sig['note']}")
+
+    if not res["rows"]:
+        print("[ev] 今日无可排序的标的（横截面为空）")
+        return 0
+
+    order = "期望" if sig["ok"] else "分数"
+    print(f"[ev] 今日排序（按{order}）：")
+    for i, r in enumerate(res["rows"][:args.top], 1):
+        c = r.get("cost")
+        # 小件是 ¥2.4 这种量级，四舍五入到元会全显示成「¥2」，看起来像同一个价
+        cost = "—" if not c else (f"¥{c:,.2f}" if c < 10 else f"¥{c:,.0f}")
+        score = "—" if r["score"] is None else f"{r['score']:.1f}"
+        print(f"  {i:>2}. {r['name']}  {cost:>8}  分 {score:>5}  {r['bucket_label']}  "
+              f"{ev.verdict(r['bps_day'], gate, r['enough'])}")
+
+    vc = res.get("verdict_counts") or {}
+    print(f"[ev] 结论：够门槛 {vc.get('pass', 0)} 个 / 不值得 {vc.get('fail', 0)} 个 / "
+          f"样本不足 {vc.get('unknown', 0)} 个")
+    return 0
+
+
 def cmd_maintain(args):
     """长期运行体检：默认只看不删。
 
@@ -738,6 +787,10 @@ def main(argv=None):
                    help="导特征面板 + 跑数据质量闸门（落盘 data/dataset_*.csv）")
     p.add_argument("--rank", action="store_true",
                    help="当日横截面排序：池子里谁相对最便宜")
+    p.add_argument("--ev", action="store_true",
+                   help="统一期望值排序：把「便宜」换算成 bp/天，含 15% 年化门槛")
+    p.add_argument("--buckets", type=int, default=3,
+                   help="EV 分桶数（默认 3：贵/中间/便宜）")
     p.add_argument("--budget", type=float, default=None, metavar="元",
                    help="只排买得起的标的（配合 --rank），并算回本门槛与一注盈亏")
     p.add_argument("--alert-test", action="store_true",
@@ -777,6 +830,8 @@ def main(argv=None):
         return cmd_dataset(args)
     if args.rank:
         return cmd_rank(args)
+    if args.ev:
+        return cmd_ev(args)
     if args.fetch:
         return cmd_fetch(args)
 
