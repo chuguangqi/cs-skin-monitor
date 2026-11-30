@@ -14,7 +14,7 @@ import math
 import unittest
 
 from collector import smallcap
-from tests.test_cross_section import BASE, _Db
+from tests.test_cross_section import _Db
 
 
 class TestRiseNeeded(unittest.TestCase):

@@ -7,7 +7,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from collector import compare, fees
+from collector import compare
 
 
 def _q(price, age_h=0.1):

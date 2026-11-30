@@ -108,9 +108,10 @@ class TestAskOverMid(unittest.TestCase):
         self.assertIsNone(scalp.ask_over_mid_pct(None, 80.0))
         self.assertIsNone(scalp.ask_over_mid_pct(100.0, 120.0))
 
-    def test_zero_bid_is_mid_half(self):
-        # 买一为 0 时中间价 = 卖一/2，卖一贵 100%
-        self.assertAlmostEqual(scalp.ask_over_mid_pct(100.0, 0.0), 100.0, places=6)
+    def test_zero_bid_means_no_bid_not_half_spread(self):
+        # 买一 0 = 没有买单，价差无定义。当成 100% 会把中位数带偏
+        self.assertIsNone(scalp.ask_over_mid_pct(100.0, 0.0))
+        self.assertIsNone(scalp.spread_pct(100.0, 0.0))
 
 
 class TestSpreadStats(unittest.TestCase):
@@ -134,6 +135,30 @@ class TestSpreadStats(unittest.TestCase):
         st = scalp.spread_stats([])
         self.assertEqual(st["n"], 0)
         self.assertIsNone(st["median"])
+
+
+class TestPlanGuards(unittest.TestCase):
+    def test_zero_capital_rejected(self):
+        with self.assertRaises(ValueError):
+            scalp.plan(0)
+
+    def test_negative_capital_rejected(self):
+        with self.assertRaises(ValueError):
+            scalp.plan(-50)
+
+    def test_string_capital_is_coerced(self):
+        self.assertAlmostEqual(scalp.plan("100")["zero_move_value"], 94.61, places=2)
+
+
+class TestNoBidIsNotAZeroPrice(unittest.TestCase):
+    def test_exit_at_bid_excludes_no_bid_items(self):
+        # 三个标的里有一个没有买单：它是「卖不掉」，不该算成「价差 100%」
+        q = [{"sell_min": 10.0, "buy_max": 9.0, "sell_cnt": 1},
+             {"sell_min": 10.0, "buy_max": 8.0, "sell_cnt": 1},
+             {"sell_min": 10.0, "buy_max": 0, "sell_cnt": 1}]
+        st = scalp.spread_stats(q)
+        self.assertEqual(st["n"], 2)          # 第三个被排除
+        self.assertAlmostEqual(st["median"], 15.0, places=6)
 
 
 class TestPlanRealQuotes(unittest.TestCase):

@@ -792,22 +792,45 @@ def cmd_buff_check(args) -> int:
 
 def cmd_scalp(args):
     """这笔本金一个月能周转几次、费率吃掉多少、想赚到 X 元每轮要涨多少。"""
+    import json
+    from pathlib import Path
+
     quotes = None
     if args.quotes:
-        import json
-        from pathlib import Path
-        raw = json.loads(Path(args.quotes).read_text(encoding="utf-8"))
+        path = Path(args.quotes)
+        if not path.exists():
+            print(f"✗ 找不到报价文件：{path}")
+            print("  报价文件长这样（--scalp 只用 sell_min / buy_max / sell_cnt）：")
+            print('  {"quotes": [{"sell_min": 2.67, "buy_max": 2.2, "sell_cnt": 45}]}')
+            return 2
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as e:
+            print(f"✗ 报价文件不是合法 JSON：{path}（{e}）")
+            return 2
         quotes = raw.get("quotes") if isinstance(raw, dict) else raw
+        if not isinstance(quotes, list):
+            print("✗ 报价文件里没有 quotes 列表，也没有直接给数组")
+            return 2
 
-    cap = float(args.capital)
-    p = scalp.plan(cap, platform=args.platform, quotes=quotes)
+    try:
+        p = scalp.plan(float(args.capital), platform=args.platform, quotes=quotes)
+    except ValueError as e:
+        print(f"✗ {e}")
+        print("  本金为 0 或负数时，收益率没有定义，算出来的每个数都是假的。")
+        return 2
+    cap = p["capital"]
     fee, wd = p["fee_rate"], p["withdraw_rate"]
 
     print(f"[scalp] ¥{cap:,.0f} 在 {args.platform}：最多 {p['cycles_max']} 轮，"
           f"按每轮留 {scalp.SETTLE_DAYS} 天成交算 {p['cycles']} 轮 / {p['days']} 天")
+    wd_txt = f"提现 {wd * 100:.1f}%（只收一次）" if wd > 0 else "不扣提现（该渠道余额不可提现）"
     print(f"[scalp] 价格原地不动 → ¥{p['zero_move_value']:,.2f}"
           f"（{p['zero_move_pct']:+.2f}%）= 卖出费 {fee * 100:.1f}%×{p['cycles']}"
-          f" + 提现 {wd * 100:.1f}%（只收一次）")
+          f" + {wd_txt}")
+    if args.platform == "steam":
+        print("[scalp] 注意：Steam 余额不能提现，这里赚到的是「购买力」，不是现金；"
+              "要变现得再卖出一次，那一次又有 15%")
     print(f"[scalp] 回本要价格累计涨 {p['break_even_rise_pct']:.2f}%"
           f"（若 {p['cycles_max']} 轮全占满则 {p['ideal_break_even_rise_pct']:.2f}%）")
 

@@ -85,7 +85,7 @@ def render(size: int) -> bytes:
     return _png(size, size, rows)
 
 
-def write(out_dir, sizes=(180, 512), force: bool = False) -> dict[str, Path]:
+def write(out_dir, sizes=(180, 192, 512), force: bool = False) -> dict[str, Path]:
     """写图标文件；已存在就跳过（一次生成，之后每次跑 Actions 都不重算）。"""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -98,6 +98,9 @@ def write(out_dir, sizes=(180, 512), force: bool = False) -> dict[str, Path]:
     return made
 
 
+# 关于 maskable：只有把图案缩进到直径 80% 的安全圆内才能声明，
+# 我们这张图是满幅圆角方块，声明 maskable 会被安卓裁掉四角。
+# 所以三档一律 purpose=any，宁可不出自适应图标，也不出一个被裁坏的。
 MANIFEST = """{
   "name": "CS 饰品监控",
   "short_name": "饰品监控",
@@ -110,7 +113,8 @@ MANIFEST = """{
   "theme_color": "#d9480f",
   "icons": [
     {"src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
   ]
 }
 """

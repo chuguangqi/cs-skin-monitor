@@ -8,7 +8,6 @@
 所有跨平台"真实价差"都会随之失真，不能拿去用。
 """
 import unittest
-from decimal import Decimal
 
 from collector import fees
 

@@ -16,7 +16,7 @@
 """
 from datetime import datetime, timedelta, timezone
 
-from . import config, fees, store
+from . import config, fees
 
 
 def _parse(ts: str | None):

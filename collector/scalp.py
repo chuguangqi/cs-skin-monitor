@@ -78,8 +78,13 @@ def required_cycle_rise_pct(capital: float, target_pct: float, fee_rate: float,
 
 
 def spread_pct(ask: float | None, bid: float | None) -> float | None:
-    """买一卖一价差（相对卖一）。等于你「立刻按买价砸出去」当场亏掉的比例。"""
-    if not ask or ask <= 0 or bid is None or bid < 0 or bid > ask:
+    """买一卖一价差（相对卖一）。等于你「立刻按买价砸出去」当场亏掉的比例。
+
+    买一为 0 视为「根本没有买单」，返回 None 而不是 100%：
+    没人接盘的标的没有价差可言，把 0 当 100% 会把中位数直接带偏，
+    也会让「砸买价出场」算出 ¥0 这种假结果。
+    """
+    if not ask or ask <= 0 or bid is None or bid <= 0 or bid > ask:
         return None
     return (ask - bid) / ask * 100.0
 
@@ -90,7 +95,7 @@ def ask_over_mid_pct(ask: float | None, bid: float | None) -> float | None:
     中间价 = (卖一+买一)/2。你只能按卖一买入，所以成交那一刻就在中间价之上，
     要回到中间价需要涨这么多。价差越宽，这一段越像入场费。
     """
-    if not ask or ask <= 0 or bid is None or bid < 0 or bid > ask:
+    if not ask or ask <= 0 or bid is None or bid <= 0 or bid > ask:
         return None
     mid = (ask + bid) / 2.0
     if mid <= 0:
@@ -147,7 +152,14 @@ def spread_stats(quotes: list[dict], capital: float | None = None) -> dict:
 def plan(capital: float, platform: str = "buff", days: int = DAYS,
          targets: tuple[float, ...] = (-5.0, 0.0, 5.0, 10.0, 20.0),
          quotes: list[dict] | None = None) -> dict:
-    """把「这笔钱一个月能变成多少」算成一张表。不给涨跌预测。"""
+    """把「这笔钱一个月能变成多少」算成一张表。不给涨跌预测。
+
+    本金必须为正：0 算不出「每轮要涨多少」（除零），负数会把结果算成
+    「¥-50.00 里赚 10%」这种无意义输出。宁可抛错也不打印。
+    """
+    if capital is None or float(capital) <= 0:
+        raise ValueError(f"本金必须为正数，收到 {capital!r}")
+    capital = float(capital)
     fee, wd = rule(platform)
     n_max = cycles_in(days, LOCK_DAYS, settle_days=0)
     n_real = cycles_in(days, LOCK_DAYS, SETTLE_DAYS)

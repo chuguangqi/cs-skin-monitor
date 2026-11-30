@@ -1,6 +1,6 @@
 """预警规则。先做可解释的规则型，模型留给第二阶段。"""
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from . import config, store
 

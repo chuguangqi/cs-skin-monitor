@@ -109,8 +109,8 @@ def _arb_table(rows, limit: int = 10) -> str:
         </tr>""")
     return f"""
   <div class="tw"><table>
-    <thead><tr><th>标的</th><th>买入 → 卖出</th><th class="num">名义价差</th>
-    <th class="num">扣费后</th><th class="num">费损</th><th class="num">挂刀</th><th>结论</th></tr></thead>
+    <thead><tr><th scope="col">标的</th><th scope="col">买入 → 卖出</th><th scope="col" class="num">名义价差</th>
+    <th scope="col" class="num">扣费后</th><th scope="col" class="num">费损</th><th scope="col" class="num">挂刀</th><th scope="col">结论</th></tr></thead>
     <tbody>{''.join(trs)}</tbody>
   </table></div>
   <p class="hint">「名义价差」是两个挂单价直接相减，看着漂亮但没有意义；
@@ -118,11 +118,22 @@ def _arb_table(rows, limit: int = 10) -> str:
   「挂刀」= 买入成本 ÷ Steam 卖出后实得余额，数字越小越划算。</p>"""
 
 
+# 摩擦的出场假设是全局口径，不随横截面有无数据而消失：
+# 没有数据时读者照样要知道「6 个点的摩擦是怎么算出来的」，否则等数据
+# 第一次出现时这句最关键的话反而第一次才被读到。
+FRICTION_NOTE = (
+  '<p class="hint">摩擦口径：本页所有「摩擦」（买卖价差 + 双边手续费）都按'
+  '<b>「买入付卖一价、当场按买一价成交」</b>算，即砸盘出场，是保底口径；'
+  '若能挂单等到买家，单程只剩费率 1.5%，门槛降到约 1.5%——但同时排在你前面的卖家'
+  '也有几十个，卖不卖得掉是另一个问题。</p>')
+
+
 def _rank_table(res, limit: int = 12) -> str:
     """当日横截面。分数是相对便宜程度，不是收益预测——标题与提示都要写清。"""
     if not res.get("rows"):
         return ("<p class='muted empty'>暂无可比较的报价。横截面需要同一时点上至少"
-                "两个标的的卖一价与买一价；库里没有满足条件的数据时这里为空。</p>")
+                "两个标的的卖一价与买一价；库里没有满足条件的数据时这里为空。</p>"
+                + FRICTION_NOTE)
     trs = []
     for r in res["rows"][:limit]:
         raw = r["raw"]
@@ -154,16 +165,17 @@ def _rank_table(res, limit: int = 12) -> str:
         exc = f"<br>已排除 {len(res['excluded'])} 个报价超时或无比价的标的。"
     return f"""
   <div class="tw"><table>
-    <thead><tr><th class="num">#</th><th>标的</th><th class="num">综合分</th>
-    <th class="num">现价</th><th class="num">60 日分位</th><th class="num">相对板块</th>
-    <th class="num">买/卖</th><th class="num">摩擦</th><th>标记</th></tr></thead>
+    <thead><tr><th scope="col" class="num">#</th><th scope="col">标的</th><th scope="col" class="num">综合分</th>
+    <th scope="col" class="num">现价</th><th scope="col" class="num">60 日分位</th><th scope="col" class="num">相对板块</th>
+    <th scope="col" class="num">买/卖</th><th scope="col" class="num">摩擦</th><th scope="col">标记</th></tr></thead>
     <tbody>{''.join(trs)}</tbody>
   </table></div>
   <p class="hint">「综合分」= 六个信号在池内的等权百分位：自身估值分位（越低越好）、
   板块内相对（比同板块多跌多少）、买盘压力（求购/在售）、挂单收缩、跨平台折价、低摩擦。
   等权是刻意的——一个时点几十条观测拟合不出可信权重，等权至少让每一分都能追到来源。
   <br><b>这是同一时点的相对便宜程度，不是涨跌预测。</b>价格便宜可以更便宜；
-  「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。{deg}{exc}</p>"""
+  「摩擦」那一列（买卖价差 + 双边手续费）才是真正的门槛，价格不涨过这个数，买了就是亏。
+  {deg}{exc}</p>""" + FRICTION_NOTE
 
 
 def _ev_section(res: dict, limit: int = 6) -> str:
@@ -219,9 +231,9 @@ def _ev_section(res: dict, limit: int = 6) -> str:
                "num " + ("up" if (bps or 0) > 0 else "down" if (bps or 0) < 0 else ""))}
         </tr>""")
     table = ('<div class="tw"><table><thead><tr>'
-             '<th>分桶（按当日排名）</th><th class="num">样本</th>'
-             '<th class="num">实测 14 天净收益</th><th class="num">收缩后</th>'
-             '<th class="num">折算</th></tr></thead>'
+             '<th scope="col">分桶（按当日排名）</th><th scope="col" class="num">样本</th>'
+             '<th scope="col" class="num">实测 14 天净收益</th><th scope="col" class="num">收缩后</th>'
+             '<th scope="col" class="num">折算</th></tr></thead>'
              f'<tbody>{"".join(trs)}</tbody></table></div>')
 
     # ---- 今日 Top：信号不健康时明确说是「按分数」而不是「按期望」
@@ -242,9 +254,9 @@ def _ev_section(res: dict, limit: int = 6) -> str:
           {_td("结论", ev.verdict(bps, gate, r["enough"]), "")}
         </tr>""")
     top = ('<div class="tw"><table><thead><tr>'
-           f'<th>按{order}排</th><th class="num">单价</th>'
-           '<th class="num">横截面分</th><th class="num">bp/天</th>'
-           '<th>结论</th></tr></thead>'
+           f'<th scope="col">按{order}排</th><th scope="col" class="num">单价</th>'
+           '<th scope="col" class="num">横截面分</th><th scope="col" class="num">bp/天</th>'
+           '<th scope="col">结论</th></tr></thead>'
            f'<tbody>{"".join(trs)}</tbody></table></div>') if trs else \
         '<p class="muted empty">今日无可排序的标的。</p>'
 
@@ -293,9 +305,9 @@ def _budget_section(res, plan, budget: float, limit: int = 10) -> str:
     note = smallcap.capital_note(budget, rows[0])
     return head + f"""
   <div class="tw"><table>
-    <thead><tr><th>标的</th><th class="num">单价</th><th class="num">可买</th>
-    <th class="num">回本要涨</th><th class="num">14 天常规波动</th>
-    <th class="num">倍数</th><th>判定</th></tr></thead>
+    <thead><tr><th scope="col">标的</th><th scope="col" class="num">单价</th><th scope="col" class="num">可买</th>
+    <th scope="col" class="num">回本要涨</th><th scope="col" class="num">14 天常规波动</th>
+    <th scope="col" class="num">倍数</th><th scope="col">判定</th></tr></thead>
     <tbody>{''.join(trs)}</tbody>
   </table></div>
   <p class="hint">{html.escape(plan['verdict'])}<br>
@@ -386,8 +398,10 @@ def build(conn) -> str:
             head = (f'<b>数据已 {_esc(fresh["text"])}未更新</b>'
                     f'（最后一次成功采集：'
                     f'{_esc(fresh["last"][:16].replace("T", " "))}）')
-            tail = ('下面的价格不是最新的。常见原因：Actions 被停用 / '
-                    'BUFF Cookie 过期 / 源站限流。')
+            tail = ('下面的价格不是最新的。先跑 <code>--buff-check</code> 确认采集链，'
+                    '再看 Actions 是否被停用或排队延迟。'
+                    'Cookie 过期不会造成这个现象——详情接口游客可读，'
+                    '它只影响解析新的 goods_id。')
         else:
             head = "<b>还没有成功采集过数据</b>"
             tail = ('第一次部署后这是正常的，等 Actions 跑完一轮就会覆盖本页。'
@@ -441,6 +455,16 @@ def build(conn) -> str:
     friction = (f"{top1['friction_pct']:.1f}pt 摩擦"
                 if (top1 and top1["friction_pct"] is not None) else "摩擦未知")
 
+    # 页内跳转：只挂真实存在的锚点。空库时没有 ev / budget 两节，
+    # 挂上去就是点了不动的死链，比没有导航更糟。
+    jumps = [("#sig-strong", "强信号"), ("#rank", "最便宜")]
+    if 'id="ev"' in ev_html:
+        jumps.append(("#ev", "期望值"))
+    if 'id="budget"' in budget_html:
+        jumps.append(("#budget", "小资金"))
+    jumps += [("#prices", "全池价格"), ("#arb", "比价"), ("#sig-all", "全部信号")]
+    jump_html = "".join(f'<a href="{h}">{t}</a>' for h, t in jumps)
+
     return f"""<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
@@ -463,14 +487,30 @@ def build(conn) -> str:
           font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
           padding-left:max(16px,env(safe-area-inset-left));
           padding-right:max(16px,env(safe-area-inset-right)); }}
-  .wrap {{ max-width:1080px; margin:0 auto; }}
+  .wrap {{ max-width:1080px; margin:0 auto;
+           padding-bottom:calc(26px + env(safe-area-inset-bottom)); }}
+  /* viewport-fit=cover 让页面铺到刘海和 Home 指示条下面，
+     好处是背景满屏，代价是内容会被盖住。所以上下都要补安全区：
+     .top 自己补上内边距（它的背景要盖住刘海区），.wrap 补下边距。 */
   .top {{ position:sticky; top:0; z-index:9; display:flex; align-items:baseline;
           justify-content:space-between; gap:10px; flex-wrap:wrap;
           padding:10px 0 8px; margin:0 -16px 12px; padding-left:16px; padding-right:16px;
+          padding-top:calc(10px + env(safe-area-inset-top));
           background:rgba(246,247,249,.95); backdrop-filter:blur(8px);
           border-bottom:1px solid var(--line); }}
   .top h1 {{ font-size:16px; margin:0; }}
   .top .stamp {{ color:var(--muted); font-size:12px; }}
+  /* 页内跳转。页面长到要滑七八屏，光有 id 没有入口，锚点等于不存在。
+     窄屏横滑一排 chip，宽屏自动换行——都不占额外高度。 */
+  .jump {{ display:flex; gap:6px; overflow-x:auto; margin:-4px 0 12px;
+           padding-bottom:2px; -webkit-overflow-scrolling:touch;
+           scrollbar-width:none; }}
+  .jump::-webkit-scrollbar {{ display:none; }}
+  .jump a {{ flex:0 0 auto; font-size:12px; line-height:1;
+             padding:7px 11px; border-radius:999px; text-decoration:none;
+             color:var(--accent); background:var(--card);
+             border:1px solid var(--line); }}
+  .jump a:active {{ background:#e7f0fb; }}
   .lead {{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }}
   .lead .box {{ background:var(--card); border:1px solid var(--line); border-radius:10px;
                 padding:9px 11px; min-width:0; }}
@@ -592,8 +632,9 @@ def build(conn) -> str:
 </style></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
-    <div class="stamp">更新于 {now} · {_esc(fresh["text"])}</div>
+    <div class="stamp">页面 {now} · 数据 {_esc(fresh["text"])}</div>
   </div>
+  <nav class="jump">{jump_html}</nav>
   {banner}
   <div class="lead">
     <div class="box">
@@ -635,8 +676,8 @@ def build(conn) -> str:
 
   <h2 id="prices">全池价格 <span class="n">（{len(items)} 个标的）</span></h2>
   <div class="tw"><table>
-    <thead><tr><th>标的</th><th class="num">现价</th><th class="num">24h</th>
-    <th class="num">7d</th><th class="num">z-score</th><th class="num">在售</th><th>60 日走势</th></tr></thead>
+    <thead><tr><th scope="col">标的</th><th scope="col" class="num">现价</th><th scope="col" class="num">24h</th>
+    <th scope="col" class="num">7d</th><th scope="col" class="num">z-score</th><th scope="col" class="num">在售</th><th scope="col">60 日走势</th></tr></thead>
     <tbody>{''.join(rows_html)}</tbody>
   </table></div>
 
