@@ -2,7 +2,7 @@
 import html
 from datetime import datetime, timezone
 
-from . import config, indicators, store
+from . import compare, config, fees, indicators, store
 
 
 def _spark(prices, w=110, h=28):
@@ -45,6 +45,49 @@ def _sig_row(s) -> str:
             f"{html.escape(s['message'])}</li>")
 
 
+def _arb_state(r) -> tuple[str, str]:
+    """跨平台结论的可信度标签。顺序不能反：先看报价新不新鲜，再看价差够不够。"""
+    if not r["fresh"]:
+        return "stale", "报价过期"
+    if r["realizable"]:
+        return "yes", "可考虑"
+    return "no", "不足阈值"
+
+
+def _arb_table(rows, limit: int = 10) -> str:
+    if not rows:
+        return ("<p class='muted empty'>暂无可比较的标的。跨平台价差需要同一标的"
+                "在两个及以上平台都有报价；只配了 Steam 时这里会一直是空的。</p>")
+    trs = []
+    for r in rows[:limit]:
+        cls, label = _arb_state(r)
+        swap = r.get("swap")
+        swap_cell = (f"{swap['discount'] * 100:.1f} 折" if swap else "—")
+        swap_cls = "arb-ok" if (swap and swap["is_deal"]) else "muted"
+        trs.append(f"""
+        <tr class="{('arb-yes' if cls == 'yes' else '')}">
+          <td class="name">{html.escape(r['name'])}
+            <span class="sub">{html.escape(r['category'] or '')} · {'/'.join(r['platforms'])}</span></td>
+          <td class="route">{html.escape(fees.label(r['buy_src']))} ¥{r['buy_price']:,.2f}
+            <span class="arrow">→</span>{html.escape(fees.label(r['sell_src']))} ¥{r['sell_price']:,.2f}</td>
+          <td class="num muted">{r['gross_pct']:+.1f}%</td>
+          <td class="num {'arb-ok' if r['realizable'] else ('arb-bad' if r['net_pct'] < 0 else '')}">
+            {r['net_pct']:+.1f}%</td>
+          <td class="num muted">−{r['fee_drag']:.1f}pt</td>
+          <td class="num {swap_cls}">{swap_cell}</td>
+          <td><span class="tag {cls}">{label}</span></td>
+        </tr>""")
+    return f"""
+  <table>
+    <thead><tr><th>标的</th><th>买入 → 卖出</th><th class="num">名义价差</th>
+    <th class="num">扣费后</th><th class="num">费损</th><th class="num">挂刀</th><th>结论</th></tr></thead>
+    <tbody>{''.join(trs)}</tbody>
+  </table>
+  <p class="hint">「名义价差」是两个挂单价直接相减，看着漂亮但没有意义；
+  「扣费后」才是买入成本与卖出净收入之差。费损 = 两者相差的百分点。
+  「挂刀」= 买入成本 ÷ Steam 卖出后实得余额，数字越小越划算。</p>"""
+
+
 def build(conn) -> str:
     items = store.active_items(conn)
     b = indicators.breadth(conn)
@@ -76,6 +119,12 @@ def build(conn) -> str:
     demo = "selftest" in config.DB_PATH.name
     banner = ('<div class="banner">⚠️ 当前为自测合成数据，仅用于验证链路，不是真实行情。'
               '真实数据在 Actions 跑完 --fetch 后覆盖本页。</div>') if demo else ""
+
+    arb = compare.scan(conn, items, lock_days=config.LOCK_DAYS)
+    ast = compare.stats(arb)
+    arb_html = _arb_table(arb)
+    best_swap_cell = (f"{ast['best_swap'] * 100:.1f} 折"
+                      if ast["best_swap"] is not None else "—")
     return f"""<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -118,6 +167,18 @@ def build(conn) -> str:
   footer {{ color:var(--muted); font-size:11px; margin-top:18px; line-height:1.7; }}
   .banner {{ background:#fff4e6; border:1px solid #ffd8a8; color:#a8560b;
              padding:8px 12px; border-radius:8px; font-size:12px; margin-bottom:14px; }}
+  .arb-ok {{ color:#1c7ed6; font-weight:600; }}
+  .arb-bad {{ color:var(--muted); }}
+  .arb-yes {{ background:#f1f8ff; }}
+  .route {{ font-size:12px; white-space:nowrap; }}
+  .route .arrow {{ color:var(--muted); margin:0 5px; }}
+  .tag {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; white-space:nowrap; }}
+  .tag.yes {{ background:#d0ebff; color:#1864ab; }}
+  .tag.stale {{ background:#f1f3f5; color:#868e96; }}
+  .tag.no {{ background:transparent; color:var(--muted); }}
+  .hint {{ color:var(--muted); font-size:11px; margin:8px 0 0; line-height:1.7; }}
+  .empty {{ padding:14px; background:var(--card); border:1px solid var(--line);
+            border-radius:10px; margin:0; }}
 </style></head><body><div class="wrap">
   <h1>CS 饰品价格监控</h1>
   {banner}
@@ -127,6 +188,9 @@ def build(conn) -> str:
     <div class="card"><div class="k">下跌</div><div class="v down">{b['down']}</div></div>
     <div class="card"><div class="k">持平</div><div class="v">{b['flat']}</div></div>
     <div class="card"><div class="k">下跌占比</div><div class="v">{b['down_ratio']:.0f}%</div></div>
+    <div class="card"><div class="k">可比标的</div><div class="v">{ast['total']}</div></div>
+    <div class="card"><div class="k">扣费后有机会</div><div class="v arb-ok">{ast['realizable']}</div></div>
+    <div class="card"><div class="k">最佳挂刀</div><div class="v">{best_swap_cell}</div></div>
     <div class="card"><div class="k">数据库</div><div class="v">{store.db_size_mb()}M</div></div>
   </div>
   <table>
@@ -134,11 +198,17 @@ def build(conn) -> str:
     <th class="num">7d</th><th class="num">z-score</th><th class="num">在售</th><th>60 日走势</th></tr></thead>
     <tbody>{''.join(rows_html)}</tbody>
   </table>
+  <h2>跨平台比价（已扣手续费）</h2>
+  {arb_html}
   <h2>最新信号</h2>
   <ul class="sig">{sig_html}</ul>
   <footer>
     数据来源：Steam 社区市场公开端点 / BUFF 网页接口（本人自用，低频查询）。<br>
     价格为挂单价，不等于成交价；z-score 基于 30 日均值。本页面仅供个人参考，不构成任何投资建议。<br>
+    跨平台价差已按各平台费率扣除卖出费（Steam 为 5% + 10%、对净额计费，非 ×0.85）；
+    买入后 {config.LOCK_DAYS} 天交易冷却期内无法转售，任何"今天买今天卖"的价差都不可实现。<br>
+    Steam 钱包余额不可提现、不可转账，只能用于 Steam 内消费，挂刀折扣不构成套现。
+    费率随平台政策变动，可在 <code>collector/fees.py</code> 或用环境变量覆盖。<br>
     涨色 <span class="up">红</span> / 跌色 <span class="down">绿</span>，遵循国内习惯。
   </footer>
 </div></body></html>"""

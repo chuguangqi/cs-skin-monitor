@@ -1,0 +1,57 @@
+{
+  "_comment": "声明式接入第三方平台。把 enabled 改 true 并填好 url / map 即可采集，不用改代码。",
+  "_why_disabled": "C5GAME / IGXE / 悠悠有品 都没有可公开验证的报价接口：前两家无公开文档，悠悠开放平台需要 appKey + RSA 签名，且市场类接口限 1 次/300 秒。未拿到凭据前留空，比填一个猜的路径更安全 —— 猜错的接口会静默抓到错误价格。",
+  "_fields": "map 的值是字段路径：点号分层，数字段表示数组下标。例如 data.items.0.sell_price",
+  "_allowed_fields": "只认 sell_min / buy_max / sell_cnt / buy_cnt / volume，其余字段会被丢弃",
+  "platforms": [
+    {
+      "key": "c5",
+      "enabled": false,
+      "note": "C5GAME。需自行确认接口地址与返回结构；官方 CS2 抽成 2%、单笔 100 元封顶（费率见 collector/fees.py）。",
+      "url": "",
+      "method": "GET",
+      "interval": 2.0,
+      "headers": {
+        "Referer": "https://www.c5game.com/"
+      },
+      "map": {
+        "sell_min": "data.sellPrice",
+        "buy_max": "data.buyPrice",
+        "sell_cnt": "data.sellCount",
+        "buy_cnt": "data.buyCount"
+      }
+    },
+    {
+      "key": "igxe",
+      "enabled": false,
+      "note": "IGXE。同上，需自行确认。费率两处来源冲突（1% / 2.5%），fees.py 取保守值 2.5%。",
+      "url": "",
+      "method": "GET",
+      "interval": 2.0,
+      "headers": {
+        "Referer": "https://www.igxe.cn/"
+      },
+      "map": {
+        "sell_min": "data.minPrice",
+        "buy_max": "data.maxBuyPrice",
+        "sell_cnt": "data.onSaleCount"
+      }
+    },
+    {
+      "key": "uu",
+      "enabled": false,
+      "note": "悠悠有品开放平台（gw-openapi.youpin898.com）。需要 appKey 与 RSA 私钥签名，且市场类接口部分限 1 次/300 秒 —— 30 个标的轮询一圈要 2.5 小时，不适合做预警数据源，只适合低频校准。",
+      "url": "",
+      "method": "GET",
+      "interval": 300.0,
+      "headers": {
+        "app-key": "",
+        "Referer": "https://www.youpin898.com/"
+      },
+      "map": {
+        "sell_min": "data.marketPrice",
+        "buy_max": "data.purchasePrice"
+      }
+    }
+  ]
+}

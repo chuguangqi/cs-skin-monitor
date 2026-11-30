@@ -82,7 +82,8 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
 def apply(conn, item, st, pos=None) -> list[Signal]:
     """跑规则 + 冷却去重 + 落库，返回本次真正要推送的信号。"""
     fresh = []
-    for sig in evaluate(conn, item, st, pos):
+    signals = evaluate(conn, item, st, pos) + cross_signals(conn, item)
+    for sig in signals:
         last_ts = store.last_signal_ts(conn, item["id"], sig.rule)
         if last_ts:
             age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(last_ts)).total_seconds() / 3600
@@ -91,3 +92,56 @@ def apply(conn, item, st, pos=None) -> list[Signal]:
         store.save_signal(conn, item["id"], sig.rule, sig.level, sig.message, sig.payload)
         fresh.append(sig)
     return fresh
+
+
+# ---------------------------------------------------------------- 跨平台
+def cross_signals(conn, item) -> list[Signal]:
+    """跨平台价差信号。
+
+    只出「一条」信号，把挂刀折扣并进同一条消息里。
+    原因：挂刀折扣 = 买入成本 / Steam 卖出余额，而净价差 = 余额/成本 − 1，
+    所以折扣 ≤ 0.78 在数学上必然等价于净价差 ≥ 28%，两者描述的是同一次操作。
+    分成两条推，同一件事会推两遍，用户第三天就会关通知。
+
+    消息里必须带出两个不可绕过的约束：
+    - 7 天交易冷却：任何「今天买今天卖」的价差都不可实现；
+    - Steam 余额不可提现：折扣不等于套现收益。
+    """
+    from . import compare, fees
+
+    q = compare.quotes(conn, item["id"])
+    if len(q) < 2:
+        return []
+
+    name = item["cn_name"] or item["market_hash_name"]
+    cp = compare.cross_platform(q, lock_days=config.LOCK_DAYS)
+    if not cp or not cp["realizable"]:
+        return []
+
+    msg = (f"{name} 跨平台扣费后仍有 {cp['net_pct']:.1f}% 价差："
+           f"{fees.label(cp['buy_src'])} ¥{cp['buy_price']:.2f} 买入 → "
+           f"{fees.label(cp['sell_src'])} ¥{cp['sell_price']:.2f} 卖出，"
+           f"净 ¥{cp['profit_cny']:+.2f}（名义 {cp['gross_pct']:.1f}%，"
+           f"手续费吃掉 {cp['fee_drag']:.1f} 个点）")
+
+    payload = {
+        "buy_src": cp["buy_src"], "sell_src": cp["sell_src"],
+        "buy_price": cp["buy_price"], "sell_price": cp["sell_price"],
+        "net_pct": cp["net_pct"], "gross_pct": cp["gross_pct"],
+        "fee_drag": cp["fee_drag"], "profit_cny": cp["profit_cny"],
+        "lock_days": cp["lock_days"], "earliest_exit": cp["earliest_exit"],
+    }
+
+    # 卖出方是 Steam 时，这条同时就是一次挂刀，把折扣和余额限制一并说清
+    if cp["sell_src"] == "steam":
+        sw = compare.steam_swap(cp["buy_src"], cp["buy_price"], cp["sell_price"])
+        if sw:
+            msg += f"；折合 Steam 余额 {sw['discount'] * 100:.1f} 折（¥{sw['balance']:.2f}）"
+            payload["swap_discount"] = sw["discount"]
+            payload["swap_balance"] = sw["balance"]
+
+    msg += f"；需持有 {cp['lock_days']} 天，最早 {cp['earliest_exit']} 可卖"
+    if cp["sell_src"] == "steam":
+        msg += "；Steam 余额不可提现，只能在 Steam 内消费"
+
+    return [Signal("arb_spread", "notice", msg, payload)]

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import config, indicators, notify, report, rules, store
 from .rules import Signal
-from .sources import buff, steam
+from .sources import buff, generic, steam
 
 
 # ---------------------------------------------------------------- 标的池
@@ -35,6 +35,11 @@ def cmd_fetch(args):
         rows = rows[: args.limit]
 
     print(f"[fetch] 标的 {len(rows)} 个，源: {args.sources}")
+
+    # platforms.json 里已启用的第三方平台，按 key 索引
+    extra = {p["key"]: p for p in generic.load_platforms() if p.get("enabled")}
+    if extra:
+        print(f"[fetch] 已启用的扩展平台: {sorted(extra)}")
 
     total_ok = total_fail = 0
 
@@ -64,8 +69,16 @@ def cmd_fetch(args):
                 lambda it, p: on_item(it, {**p, "_src": "buff"}),
                 on_health,
             )
+        elif name in extra:
+            ok, fail = generic.collect(
+                extra[name],
+                rows,
+                lambda it, p, src=name: on_item(it, {**p, "_src": src}),
+                on_health,
+            )
         else:
-            print(f"未知数据源: {name}")
+            print(f"未知数据源: {name}（已在 platforms.json 启用的: "
+                  f"{sorted(extra) or '无'}）")
             continue
         total_ok += ok
         total_fail += fail
@@ -111,12 +124,15 @@ def cmd_selftest(args):
     rnd = random.Random(42)
     now = datetime.now(timezone.utc).replace(microsecond=0)
 
-    # 给前 3 个标的注入典型行情，用来验证规则确实会触发
+    # 给前 5 个标的注入典型行情，用来验证规则确实会触发
     # 0: 24h 急跌 12%   1: 7d 涨 25% 且在售量腰斩   2: 单点暴涨（偏离均值）
+    # 3: BUFF 便宜 25%（扣费后仍有价差）  4: BUFF 便宜 38%（同时构成挂刀机会）
     scen = {
         0: {"drop_24h": -0.12},
         1: {"rise_7d": 0.25, "cnt_drop": 0.55},
         2: {"spike": 0.40},
+        3: {"buff_ratio": 0.75},
+        4: {"buff_ratio": 0.62},
     }
 
     with store.connect() as conn:
@@ -128,6 +144,7 @@ def cmd_selftest(args):
             price = base
             cnt = rnd.randint(200, 3000)
             sc = scen.get(it["id"] - 1, {})
+            buff_ratio = sc.get("buff_ratio", 1.03)
 
             for i in range(720, 0, -1):          # 60 天 × 每 2 小时
                 ts = (now - timedelta(hours=2 * i)).isoformat()
@@ -146,11 +163,20 @@ def cmd_selftest(args):
 
                 store.save_snapshot(conn, it["id"], "steam", sell_min=round(p, 2),
                                     sell_cnt=c, volume=rnd.randint(0, 500), ts=ts)
-                if i % 12 == 0:      # 每天一条 BUFF 价格（挂单价略高于 Steam 折算价）
+                if i % 12 == 0:      # 历史上每天一条 BUFF 报价
                     store.save_snapshot(conn, it["id"], "buff",
-                                        sell_min=round(p * 1.03, 2),
-                                        buy_max=round(p * 0.94, 2),
+                                        sell_min=round(p * buff_ratio, 2),
+                                        buy_max=round(p * buff_ratio * 0.95, 2),
                                         sell_cnt=c, buy_cnt=int(c * 0.3), ts=ts)
+
+            # 再补一条"当前时刻"的 BUFF 报价。
+            # 不补的话最新 BUFF 点是 24 小时前的，跨平台比较会因报价过期被判为不可用
+            # —— 那是真实存在的时效性约束，不是要靠调阈值绕过的 bug。
+            store.save_snapshot(conn, it["id"], "buff",
+                                sell_min=round(p * buff_ratio, 2),
+                                buy_max=round(p * buff_ratio * 0.95, 2),
+                                sell_cnt=c, buy_cnt=int(c * 0.3),
+                                ts=now.isoformat())
 
         # 造一个浮亏约 -13% 的持仓，验证止损与冷却到期规则
         first = rows[0]["id"]
@@ -176,7 +202,8 @@ def cmd_selftest(args):
         sig_n = conn.execute("SELECT COUNT(*) c FROM signals").fetchone()["c"]
         has_html = (config.DOCS_DIR / "index.html").stat().st_size > 2000
 
-    expect = {"drop_24h", "squeeze", "zscore", "position_stop", "lock_expiring"}
+    expect = {"drop_24h", "squeeze", "zscore", "position_stop", "lock_expiring",
+              "arb_spread"}
     missing = expect - fired
     print(f"[assert] 信号 {sig_n} 条，命中规则: {sorted(fired)}")
     print(f"[assert] 看板生成: {'OK' if has_html else 'FAIL'}")

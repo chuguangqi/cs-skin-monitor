@@ -1,0 +1,19 @@
+{
+  "platforms": [
+    {
+      "key": "demo",
+      "enabled": true,
+      "note": "仅用于测试的假平台，形态参考常见国内交易平台的返回结构",
+      "url": "http://127.0.0.1:9/{market_hash_name}",
+      "method": "GET",
+      "interval": 0,
+      "headers": {},
+      "map": {
+        "sell_min": "data.items.0.price",
+        "buy_max": "data.items.0.buyPrice",
+        "sell_cnt": "data.items.0.onSale",
+        "buy_cnt": "data.items.0.wantBuy"
+      }
+    }
+  ]
+}

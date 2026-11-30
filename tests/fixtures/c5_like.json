@@ -1,0 +1,18 @@
+{
+  "_comment": "模拟国内饰品交易平台常见返回结构：价格是带千分位的字符串，求购价可能为 '--'",
+  "code": 200,
+  "msg": "success",
+  "data": {
+    "items": [
+      {
+        "name": "AK-47 | Redline (Field-Tested)",
+        "price": "¥1,234.50",
+        "buyPrice": "--",
+        "onSale": "87",
+        "wantBuy": "23",
+        "steamPrice": 1680.0
+      }
+    ],
+    "total": 1
+  }
+}
