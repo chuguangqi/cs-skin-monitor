@@ -7,3 +7,7 @@ __pycache__/
 data/selftest.db
 data/*.db-wal
 data/*.db-shm
+
+# 面板导出物是每次现算的派生产物，不随仓库走
+data/dataset_*.csv
+data/dataset_quality.json

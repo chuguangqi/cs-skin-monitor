@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import config, indicators, notify, report, rules, store
+from . import config, dataset, indicators, notify, report, rules, store
 from .forecast import labels as labelmod
 from .rules import Signal
 from .sources import buff, generic, steam, uu
@@ -140,6 +140,25 @@ def analyze_and_report(with_labels: bool = True):
                       f"{lab['items']} 标的有样本，落库 {lab['labels']} 条，"
                       f"覆盖 {lab['asof_points']} 个锚点时点")
 
+            # 数据地基自检：面板能算出来、且不含前视，才允许往下走。
+            # 这里不落盘（CSV 由 --dataset 单独导出），只保证每天的数据是可用的。
+            try:
+                ds = dataset.build(
+                    conn, src=config.LABEL_SRC, platform=config.LABEL_PLATFORM,
+                    horizon=config.HORIZON_DAYS, write=False, audit_every=20)
+            except Exception as exc:                  # 面板塌了不能拖垮整条链路
+                print(f"[dataset] ✗ 面板构建失败: {type(exc).__name__}: {exc}")
+                return 2
+            q = ds["quality"]
+            print(f"[dataset] 面板 {ds['panel_rows']} 行 / 贴标签 {ds['labels_matched']} 行 / "
+                  f"无前视抽查 {ds['audit']['checked']} 点 "
+                  f"（不一致 {ds['audit']['mismatch_count']}）")
+            if not q["ok"]:
+                print(f"[dataset] ✗ 质量闸门失败: {q['fatal']}")
+                return 2
+            if q["warn"]:
+                print(f"[dataset] ! 提醒: {q['warn']}")
+
         path = report.write(conn)
 
     result = notify.send(fresh, b)
@@ -268,11 +287,58 @@ def cmd_report(_args):
     return 0
 
 
+# ---------------------------------------------------------------- 数据地基
+def cmd_dataset(args):
+    """把库摊成特征面板并跑质量闸门，落盘 CSV 供后续回测/建模使用。"""
+    # 老库可能还没跑过 v2 迁移（没有 labels 表）。先补迁移再读，
+    # 否则这里会抛 no such table，而不是给出「数据还不够」的人话。
+    store.init_db()
+    with store.connect() as conn:
+        res = dataset.build(
+            conn, src=config.LABEL_SRC, platform=config.LABEL_PLATFORM,
+            horizon=config.HORIZON_DAYS, out_dir=config.DATA_DIR, write=True)
+
+    q = res["quality"]
+    prof, lab = q["src_profile"], q["labels"]
+    print(f"[dataset] 数据源 {res['src']}（费率按 {res['platform']} 扣）"
+          f"｜快照 {prof['rows']} 条 / {prof['items']} 标的"
+          f"｜标签窗口 {res['horizon_days']} 天")
+    print(f"[dataset] 面板 {res['panel_rows']} 行，贴上标签 {res['labels_matched']} 行"
+          f"（{lab['anchors']} 个独立锚点 × {lab['items']} 标的 = {lab['rows']} 条标签）")
+    print(f"[dataset] 无前视自检：抽查 {res['audit']['checked']} 个时点，"
+          f"全量序列与截断序列不一致 {res['audit']['mismatch_count']} 处")
+
+    print("[dataset] 质量闸门：")
+    for c in q["checks"]:
+        mark = "✓" if c["ok"] else ("✗" if c["severity"] == "fatal" else "!")
+        print(f"  {mark} {c['name']}：{c['detail']}")
+
+    miss = q.get("missing") or {}
+    if miss:
+        nonzero = [(k, v) for k, v in miss["features"].items() if v["rate"] > 0]
+        if nonzero:
+            worst = sorted(nonzero, key=lambda kv: -kv[1]["rate"])[:4]
+            shown = "、".join(f"{k} {v['rate'] * 100:.0f}%" for k, v in worst)
+            print(f"[dataset] 暖机期后（>{miss['warmup_days']}天）仍有缺失的字段：{shown}")
+        else:
+            print(f"[dataset] 暖机期后（>{miss['warmup_days']}天）全部字段无缺失"
+                  f"（{miss['rows']} 行）")
+
+    if res["paths"]:
+        for kind, path in res["paths"].items():
+            print(f"[dataset] 写出 {kind}: {path}")
+    print(f"[dataset] 结论：{'通过' if q['ok'] else '未通过（' + '、'.join(q['fatal']) + '）'}"
+          f"，提醒 {len(q['warn'])} 项")
+    return 0 if q["ok"] else 2
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="CS 饰品价格监控（自用）")
     p.add_argument("--fetch", action="store_true", help="真实采集后分析")
     p.add_argument("--selftest", action="store_true", help="离线合成数据跑通全链路")
     p.add_argument("--report-only", action="store_true", help="只重新生成看板")
+    p.add_argument("--dataset", action="store_true",
+                   help="导特征面板 + 跑数据质量闸门（落盘 data/dataset_*.csv）")
     p.add_argument("--sources", default="steam,buff", help="逗号分隔，默认 steam,buff")
     p.add_argument("--limit", type=int, default=0, help="只取前 N 个标的（调试用）")
     p.add_argument("--steam-limit", type=int, default=0,
@@ -293,6 +359,8 @@ def main(argv=None):
         return cmd_selftest(args)
     if args.report_only:
         return cmd_report(args)
+    if args.dataset:
+        return cmd_dataset(args)
     if args.fetch:
         return cmd_fetch(args)
 
