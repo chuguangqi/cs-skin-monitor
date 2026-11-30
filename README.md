@@ -34,6 +34,11 @@ collector/
   notify.py        推送渠道
   report.py        生成 docs/index.html
   run.py           入口
+scripts/
+  resolve_buff_ids.py  批量解析 BUFF goods_id 并回填标的池
+tests/
+  test_resolve.py      解析逻辑的离线用例
+  fixtures/            BUFF 响应夹具（含 Cookie 失效场景）
 schema.sql         表结构
 watchlist.json     标的池（要监控哪些饰品）
 ```
@@ -93,9 +98,39 @@ Actions → 左侧 `collect` → 右上 **Run workflow**。
 ## 五、填 BUFF 的 goods_id
 
 `watchlist.json` 里 `buff_goods_id` 默认为 `null`，此时 BUFF 源会被跳过（日志会写明）。
-填法：打开 `https://buff.163.com/goods/<数字>`，把那串数字填进去。
 
-BUFF Cookie 获取：
+### 自动填（推荐）
+
+```bash
+# 先看看能不能匹配上，不改文件
+python scripts/resolve_buff_ids.py --dry-run
+
+# 没问题就写入
+python scripts/resolve_buff_ids.py
+```
+
+脚本按 `market_hash_name`（Steam 标准名）做归一化精确匹配：
+去掉 `★`、统一全半角括号、压空格、忽略大小写。
+
+**一个标准名对应多个商品时不自动写入**（多普勒相位、表面淬火图案这类），
+会列出来让你去商品页复制 `https://buff.163.com/goods/<数字>` 里的数字手工填。
+写错比没写更糟，所以这里宁可停一下。
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 全部解析成功 |
+| 1 | 有歧义或未找到，需要人工补 |
+| 2 | 参数/文件问题（找不到 watchlist、没配 Cookie） |
+| 3 | Cookie 失效（`Login Required`），更新后重跑即可，脚本可重复执行 |
+
+离线验证（**不需要 Cookie**）：
+
+```bash
+python scripts/resolve_buff_ids.py --fixture tests/fixtures/buff_ok.json --dry-run
+python -m unittest discover -s tests -v      # 6 个用例，覆盖匹配/歧义/失效/写回格式
+```
+
+### BUFF Cookie 获取
 1. 浏览器登录 buff.163.com
 2. F12 → Network → 刷新 → 点任意 `buff.163.com/api/...` 请求
 3. Request Headers → 复制整条 `Cookie` 的值

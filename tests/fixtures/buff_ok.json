@@ -1,0 +1,48 @@
+{
+  "code": "OK",
+  "data": {
+    "items": [
+      {
+        "id": 35153,
+        "name": "AK-47 | 红线 (久经沙场)",
+        "market_hash_name": "AK-47 | Redline (Field-Tested)",
+        "sell_min_price": "112.00",
+        "sell_num": 1234,
+        "steam_price_cny": "150.00"
+      },
+      {
+        "id": 48901,
+        "name": "AWP | 巨龙传说 (崭新出厂)",
+        "market_hash_name": "AWP | Dragon Lore (Factory New)",
+        "sell_min_price": "36120.00",
+        "sell_num": 21,
+        "steam_price_cny": "41000.00"
+      },
+      {
+        "id": 51001,
+        "name": "★ 爪子刀 | 多普勒 (崭新出厂)",
+        "market_hash_name": "★ Karambit | Doppler (Factory New)",
+        "sell_min_price": "8200.00",
+        "sell_num": 63,
+        "steam_price_cny": "9600.00"
+      },
+      {
+        "id": 51002,
+        "name": "★ 爪子刀 | 多普勒 (崭新出厂)",
+        "market_hash_name": "★ Karambit | Doppler (Factory New)",
+        "sell_min_price": "11800.00",
+        "sell_num": 12,
+        "steam_price_cny": "13500.00"
+      },
+      {
+        "id": 77210,
+        "name": "USP-S | 印花集 (略有磨损)",
+        "market_hash_name": "USP-S | Printstream (Minimal Wear)",
+        "sell_min_price": "520.00",
+        "sell_num": 340,
+        "steam_price_cny": "610.00"
+      }
+    ],
+    "total_count": 5
+  }
+}

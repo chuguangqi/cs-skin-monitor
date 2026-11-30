@@ -2,7 +2,7 @@
   "_comment": "buff_goods_id 留空即可，先跑 Steam；填上 BUFF 商品 ID（商品页 URL 里的数字）才会采 BUFF",
   "items": [
     {"cn_name": "AK-47 | 红线",              "market_hash_name": "AK-47 | Redline (Field-Tested)",                 "category": "步枪",  "buff_goods_id": null},
-    {"cn_name": "AK-47 | 二西莫夫",           "market_hash_name": "AK-47 | Vulcan (Factory New)",                   "category": "步枪",  "buff_goods_id": null},
+    {"cn_name": "AK-47 | 二西莫夫",           "market_hash_name": "AK-47 | Asiimov (Field-Tested)",                  "category": "步枪",  "buff_goods_id": null},
     {"cn_name": "AK-47 | 火蛇",               "market_hash_name": "AK-47 | Fire Serpent (Field-Tested)",            "category": "步枪",  "buff_goods_id": null},
     {"cn_name": "M4A4 | 咆哮",                "market_hash_name": "M4A4 | Howl (Factory New)",                      "category": "步枪",  "buff_goods_id": null},
     {"cn_name": "M4A1-S | 印花集",            "market_hash_name": "M4A1-S | Printstream (Field-Tested)",            "category": "步枪",  "buff_goods_id": null},
