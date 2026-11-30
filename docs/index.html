@@ -76,10 +76,12 @@
   .banner.warn { background:#fff4e6; border:1px solid #ffd8a8; color:#a8560b; }
   .banner.bad { background:#fff5f5; border:1px solid #ffc9c9; color:#c92a2a; }
   /* 横幅里会写命令和字段名（buff_goods_id / resolve_buff_ids.py）。
-     390px 宽下长串会把行撑破，所以给等宽字体 + 允许断词。 */
+     390px 宽下长串会把行撑破。用 overflow-wrap:anywhere 而不是 break-all：
+     后者会把 BUFF_COOKIE 这类单词从中间腰斩（实测断成 BUFF_CO + OKIE），
+     前者优先在空格断行，只有真放不下才强制断。 */
   code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
           font-size:.92em; background:rgba(0,0,0,.055); padding:1px 4px;
-          border-radius:3px; word-break:break-all; }
+          border-radius:3px; overflow-wrap:anywhere; word-break:break-word; }
   .arb-ok { color:var(--accent); font-weight:600; }
   .arb-bad { color:var(--muted); }
   .arb-yes { background:#f1f8ff; }
@@ -147,7 +149,7 @@
 </style></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
-    <div class="stamp">更新于 2026-11-30 20:56 · 2.8 小时前</div>
+    <div class="stamp">更新于 2026-11-30 20:58 · 2.9 小时前</div>
   </div>
   <div class="banner warn">⚠️ 当前为自测合成数据，仅用于验证链路，不是真实行情。真实数据在 Actions 跑完 --fetch 后覆盖本页。</div>
   <div class="lead">
@@ -163,7 +165,7 @@
     </div>
     <div class="box">
       <div class="k">数据时效</div>
-      <div class="v ">2.8 小时前</div>
+      <div class="v ">2.9 小时前</div>
       <div class="s">阈值 3 小时</div>
     </div>
   </div>
