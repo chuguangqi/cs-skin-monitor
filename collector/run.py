@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import (config, cross_section, dataset, ev, indicators, notify, report,
-               rules, smallcap, store)
+               rules, scalp, smallcap, store)
 from .cross_section import DEFAULT_WEIGHTS, SIGNAL_CN
 from .forecast import labels as labelmod
 from .rules import Signal
@@ -790,6 +790,52 @@ def cmd_buff_check(args) -> int:
     return 1
 
 
+def cmd_scalp(args):
+    """这笔本金一个月能周转几次、费率吃掉多少、想赚到 X 元每轮要涨多少。"""
+    quotes = None
+    if args.quotes:
+        import json
+        from pathlib import Path
+        raw = json.loads(Path(args.quotes).read_text(encoding="utf-8"))
+        quotes = raw.get("quotes") if isinstance(raw, dict) else raw
+
+    cap = float(args.capital)
+    p = scalp.plan(cap, platform=args.platform, quotes=quotes)
+    fee, wd = p["fee_rate"], p["withdraw_rate"]
+
+    print(f"[scalp] ¥{cap:,.0f} 在 {args.platform}：最多 {p['cycles_max']} 轮，"
+          f"按每轮留 {scalp.SETTLE_DAYS} 天成交算 {p['cycles']} 轮 / {p['days']} 天")
+    print(f"[scalp] 价格原地不动 → ¥{p['zero_move_value']:,.2f}"
+          f"（{p['zero_move_pct']:+.2f}%）= 卖出费 {fee * 100:.1f}%×{p['cycles']}"
+          f" + 提现 {wd * 100:.1f}%（只收一次）")
+    print(f"[scalp] 回本要价格累计涨 {p['break_even_rise_pct']:.2f}%"
+          f"（若 {p['cycles_max']} 轮全占满则 {p['ideal_break_even_rise_pct']:.2f}%）")
+
+    print("[scalp] 想拿到多少 → 每轮价格平均要涨：")
+    for r in p["rows"]:
+        need = "—" if r["cycle_rise_pct"] is None else f"{r['cycle_rise_pct']:.2f}%"
+        print(f"  {r['target_pct']:>+6.1f}% → ¥{r['target_value']:>8,.2f}   每轮 {need}")
+
+    sp = p["spread"]
+    if sp["n"]:
+        print(f"[scalp] 买得起的 {sp['n']} 个标的实测：买一卖一价差中位 "
+              f"{sp['median']:.1f}%（{sp['best']:.1f}%~{sp['worst']:.1f}%），"
+              f"排在你前面的卖家中位 {sp['queue_median']} 个（最多 {sp['queue_max']}）")
+        if sp.get("over_mid") is not None:
+            print(f"[scalp] 卖一比中间价贵 {sp['over_mid']:.1f}%（中位）：这是买入当场"
+                  f"就支付掉的半个价差，回到中间价要先涨这么多")
+        print(f"[scalp] 若每轮都靠砸买一价出场 → ¥{p['exit_at_bid_value']:,.2f}"
+              f"（这是下限，不是悲观假设）")
+    else:
+        print("[scalp] 没给真实报价（--quotes），价差那一段留空；"
+              "费率与周转次数不受影响")
+
+    print("[scalp] 涨不涨这一段本模块不给数：零漂移下期望已经是 "
+          f"{p['zero_move_pct']:+.2f}%，要它转正必须靠真实涨幅，"
+          "而涨幅需要 84 天标签才可估（见 --ev / --maintain）")
+    return 0
+
+
 def cmd_maintain(args):
     """长期运行体检：默认只看不删。
 
@@ -869,6 +915,15 @@ def main(argv=None):
                    help="导特征面板 + 跑数据质量闸门（落盘 data/dataset_*.csv）")
     p.add_argument("--rank", action="store_true",
                    help="当日横截面排序：池子里谁相对最便宜")
+    p.add_argument("--scalp", action="store_true",
+                   help="本金一个月能周转几次、费率吃多少、想赚到 X 元每轮要涨多少")
+    p.add_argument("--capital", type=float, default=100.0, metavar="元",
+                   help="--scalp 用：本金（默认 100）")
+    p.add_argument("--platform", default="buff",
+                   choices=["buff", "uu", "c5", "igxe", "steam"],
+                   help="--scalp 用：按哪个平台的费率算（默认 buff）")
+    p.add_argument("--quotes", default=None, metavar="JSON",
+                   help="--scalp 用：真实报价文件，用来算买一卖一价差分布")
     p.add_argument("--ev", action="store_true",
                    help="统一期望值排序：把「便宜」换算成 bp/天，含 15% 年化门槛")
     p.add_argument("--buckets", type=int, default=3,
@@ -916,6 +971,8 @@ def main(argv=None):
         return cmd_dataset(args)
     if args.rank:
         return cmd_rank(args)
+    if args.scalp:
+        return cmd_scalp(args)
     if args.ev:
         return cmd_ev(args)
     if args.fetch:

@@ -1,0 +1,21 @@
+{
+  "_comment": "2026-11-30 21:5x 游客态实抓的 BUFF /api/market/goods/info 原始返回（buy_max / sell_min / sell_cnt / buy_cnt）。用来看便宜标的上「买一卖一价差」到底多大——这是费率表里看不到的那部分成本。ids 连续取自同一段区间，未做筛选，避免只挑极端样本。",
+  "captured_at": "2026-11-30T21:58+08:00",
+  "source": "buff.163.com/api/market/goods/info (无 Cookie)",
+  "quotes": [
+    {"id": "35148", "sell_min": 79.94, "buy_max": 40.1, "sell_cnt": 11, "buy_cnt": 5},
+    {"id": "35149", "sell_min": 121.5, "buy_max": 5.0, "sell_cnt": 3, "buy_cnt": 4},
+    {"id": "35150", "sell_min": 2.1, "buy_max": 1.4, "sell_cnt": 16, "buy_cnt": 8},
+    {"id": "35151", "sell_min": 2.84, "buy_max": 2.6, "sell_cnt": 238, "buy_cnt": 29},
+    {"id": "35152", "sell_min": 2.75, "buy_max": 2.4, "sell_cnt": 93, "buy_cnt": 93},
+    {"id": "35153", "sell_min": 2.67, "buy_max": 2.2, "sell_cnt": 45, "buy_cnt": 10},
+    {"id": "35154", "sell_min": 2.84, "buy_max": 1.6, "sell_cnt": 21, "buy_cnt": 14},
+    {"id": "35155", "sell_min": 2.18, "buy_max": 1.3, "sell_cnt": 35, "buy_cnt": 5},
+    {"id": "35156", "sell_min": 7.81, "buy_max": 7.3, "sell_cnt": 68, "buy_cnt": 17},
+    {"id": "35157", "sell_min": 3.36, "buy_max": 3.0, "sell_cnt": 90, "buy_cnt": 22},
+    {"id": "35158", "sell_min": 2.5, "buy_max": 1.3, "sell_cnt": 19, "buy_cnt": 10},
+    {"id": "35159", "sell_min": 156.95, "buy_max": 123.0, "sell_cnt": 7, "buy_cnt": 6},
+    {"id": "35160", "sell_min": 976.16, "buy_max": 905.0, "sell_cnt": 92, "buy_cnt": 9},
+    {"id": "35161", "sell_min": 143.0, "buy_max": 133.0, "sell_cnt": 136, "buy_cnt": 10}
+  ]
+}
