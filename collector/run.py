@@ -738,6 +738,13 @@ def cmd_maintain(args):
     with store.connect() as conn:
         st = store.snapshot_stats(conn)
         health_rows = conn.execute("SELECT COUNT(*) FROM source_health").fetchone()[0]
+        # EV 能不能出结论只取决于锚点数（14 天一个、不重叠），
+        # 所以把它和体积一起报：这两件事分别回答「还能跑多久」和「什么时候能算」。
+        lab = conn.execute(
+            """SELECT COUNT(*) AS n, COUNT(DISTINCT asof_ts) AS anchors,
+                      MIN(asof_ts) AS a, MAX(asof_ts) AS b
+               FROM labels WHERE horizon_days = ?""",
+            (config.HORIZON_DAYS,)).fetchone()
         res = None
         if args.prune_days:
             res = store.prune_snapshots(conn, args.prune_days, dry_run=not args.apply)
@@ -763,6 +770,17 @@ def cmd_maintain(args):
                   f"——{'够用' if left >= 12 else '该迁移了（README「长期可用性」）'}")
     else:
         print("[maintain] 库里还没有快照，增速未知（先让 collect 跑起来才有数）")
+
+    # EV 的可用时间由标签锚点数决定，和库体积是两回事，一起报省得再查一遍
+    if lab["n"]:
+        need = max(0, ev.MIN_ANCHORS - lab["anchors"])
+        tail = (f"，还差 {need} 个 ≈ {need * config.HORIZON_DAYS} 天"
+                if need else "，已够格出结论")
+        print(f"[maintain] EV 标签 {lab['n']} 条 / 锚点 {lab['anchors']}/{ev.MIN_ANCHORS}"
+              f"（{lab['a'][:10]} → {lab['b'][:10]}）{tail}")
+    else:
+        print(f"[maintain] EV 标签 0 条（采集满 {config.HORIZON_DAYS} 天后开始出，"
+              f"要 {ev.MIN_ANCHORS} 个锚点才够结论）")
 
     if res:
         verb = "将删除" if res["dry_run"] else "已删除"
