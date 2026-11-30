@@ -3,6 +3,45 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_dotenv(path: "Path | None" = None, override: bool = False) -> int:
+    """读仓库根目录的 .env，返回载入的键数。
+
+    `.env.example` 一直教人建 `.env`，但代码只读 os.getenv —— 本地填了不生效，
+    而且没有任何提示，是最容易卡住的一步。这里用标准库补上，不引新依赖。
+
+    已有环境变量默认不被覆盖：Actions 里 secrets 通过 env 注入，
+    优先级必须高于仓库里的文件，否则本地调试用的 Cookie 会盖掉线上的。
+    """
+    p = Path(path) if path else ROOT / ".env"
+    try:
+        text = p.read_text(encoding="utf-8-sig")
+    except (FileNotFoundError, OSError):
+        return 0
+    n = 0
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if key.startswith("export "):
+            key = key[7:].strip()
+        if not key:
+            continue
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+            val = val[1:-1]
+        if key in os.environ and not override:
+            continue
+        os.environ[key] = val
+        n += 1
+    return n
+
+
+load_dotenv()
+
 DATA_DIR = Path(os.getenv("DATA_DIR") or ROOT / "data")
 DB_PATH = Path(os.getenv("DB_PATH") or DATA_DIR / "prices.db")
 DOCS_DIR = Path(os.getenv("DOCS_DIR") or ROOT / "docs")

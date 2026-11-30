@@ -1,4 +1,11 @@
-"""BUFF 网页接口：必须带登录 Cookie，否则返回 {"code":"Login Required"}。
+"""BUFF 网页接口。
+
+登录要求（实测，2026-11）：
+- `/api/market/goods`（搜索/列表）**需要** Cookie，不带返回 Login Required
+- `/api/market/goods/info`（单品详情）**不需要** Cookie，游客态就能拿到价格
+
+这条差异决定了 Cookie 的真实定位：它只在**一次性回填 goods_id** 时必要，
+日常采集不依赖它。所以 Cookie 过期不会让报价断供，只影响新增标的的解析。
 
 合规边界（重要）：
 - 官方开发者 API（buff.163.com/developer/documentation）需要实名审核，
@@ -28,9 +35,33 @@ class BuffError(RuntimeError):
 
 
 def _cookie_header() -> dict:
-    if not config.BUFF_COOKIE:
-        raise BuffError("未配置 BUFF_COOKIE（见 .env.example）")
-    return {"Cookie": config.BUFF_COOKIE}
+    """有就带上，没有也不阻断 —— info 接口游客可读。
+
+    早先版本在这里直接抛错，等于把一个「可选」凭据写成了硬依赖，
+    让整条采集链在没有 Cookie 时完全停摆。
+    """
+    return {"Cookie": config.BUFF_COOKIE} if config.BUFF_COOKIE else {}
+
+
+def _pick_info(data: dict, goods_id: str) -> dict:
+    """从响应里挑出真正带价格的那一层，兼容两种结构。
+
+    旧结构：data.goods_infos = {goods_id: {sell_min_price: ...}}
+    新结构（2026-11 实测）：goods_infos 是空 dict，价格直接铺在 data 顶层
+
+    只认 goods_infos 的话，新结构下每个标的都会被判「无有效价格」，
+    表现为「Cookie 配好了、采集 ok=0」——最难查的那种坏法。
+    """
+    if not isinstance(data, dict):
+        return {}
+    infos = data.get("goods_infos")
+    if isinstance(infos, dict) and infos:
+        got = infos.get(str(goods_id))
+        if not isinstance(got, dict):
+            got = next(iter(infos.values()), {})
+        if isinstance(got, dict) and got.get("sell_min_price") not in (None, "", "0"):
+            return got
+    return data
 
 
 def fetch_one(session: requests.Session, goods_id: str) -> dict:
@@ -55,10 +86,10 @@ def fetch_one(session: requests.Session, goods_id: str) -> dict:
     if code != "OK":
         raise BuffError(f"接口返回 code={code}")
 
-    info = (data.get("data") or {}).get("goods_infos") or {}
-    if isinstance(info, dict):
-        # goods_infos 在部分版本里是 {goods_id: {...}}
-        info = next(iter(info.values())) if info else {}
+    raw = data.get("data") or {}
+    info = _pick_info(raw, goods_id)
+    if not info:
+        raise BuffError("响应里没有商品数据（goods_id 可能不存在）")
 
     def _num(key):
         v = info.get(key)

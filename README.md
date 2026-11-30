@@ -141,7 +141,7 @@ Settings → Secrets and variables → Actions → New repository secret：
 
 | Secret | 用途 |
 |---|---|
-| `BUFF_COOKIE` | BUFF 登录 Cookie，不填就只采 Steam |
+| `BUFF_COOKIE` | **只在解析 `buff_goods_id` 时需要**，采集不需要（详情接口游客可读）。不填也能跑，只是新增标的无法自动解析 |
 | `SERVERCHAN_KEY` | Server酱 SendKey，推送到微信（最省事，见第九章） |
 | `PUSHPLUS_TOKEN` | PushPlus token，推送到微信 |
 | `BARK_URL` | 形如 `https://api.day.app/你的Key`（iPhone） |
@@ -178,7 +178,23 @@ Actions → 左侧 `collect` → 右上 **Run workflow**。
 
 `watchlist.json` 里 `buff_goods_id` 默认为 `null`，此时 BUFF 源会被跳过（日志会写明）。
 
-### 自动填（推荐）
+### 一条命令（推荐）
+
+```bash
+python scripts/setup_buff.py --write-env
+```
+
+它把四件容易错的事串起来：抹掉复制时带的 `Cookie:` 前缀与换行、校验有没有
+`session` 字段、写进 `.env`（第一次让 `.env` 真正生效）、再调
+`resolve_buff_ids.py` 回填 ID。粘贴后只回显「几个字段、多少字符」，不打印值。
+
+**Cookie 只是解析 ID 时的一次性凭据**：搜索接口 `/api/market/goods` 需要它，
+详情接口 `/api/market/goods/info` 游客可读。所以它过期不会让报价断供，
+只是「以后新增标的」时要重新取一次。
+
+### 分步做（想看清每一步时）
+
+`setup_buff.py` 内部就是这几步，也可以分开跑（都需要 Cookie）：
 
 ```bash
 # 先看看能不能匹配上，不改文件
@@ -206,15 +222,26 @@ python scripts/resolve_buff_ids.py
 
 ```bash
 python scripts/resolve_buff_ids.py --fixture tests/fixtures/buff_ok.json --dry-run
-python -m unittest discover -s tests -v      # 6 个用例，覆盖匹配/歧义/失效/写回格式
+python -m unittest tests.test_resolve tests.test_setup_buff -v
 ```
 
 ### BUFF Cookie 获取
 1. 浏览器登录 buff.163.com
 2. F12 → Network → 刷新 → 点任意 `buff.163.com/api/...` 请求
-3. Request Headers → 复制整条 `Cookie` 的值
+3. Request Headers → 复制整条 `Cookie` 的值（带着 `Cookie:` 前缀也行，脚本会剥掉）
 
-> Cookie 会过期（通常数周），失效后日志出现 `Login Required`，重新复制即可。
+> 它只在**解析 ID** 时用得上：搜索接口 `/api/market/goods` 需要登录，
+> 详情接口 `/api/market/goods/info` 游客可读（2026-11 实测）。
+> 所以 Cookie 过期不会让报价断供，只是「以后新增标的」时要重新取一次。
+
+### 懒得弄 Cookie：手工填 ID
+
+商品页 URL `https://buff.163.com/goods/<数字>` 里的数字就是 `buff_goods_id`，
+不登录也能打开。填完让脚本回查名称对不对（`--verify` 走详情接口，不需要 Cookie）：
+
+```bash
+python scripts/resolve_buff_ids.py --verify --dry-run
+```
 
 ---
 
@@ -504,9 +531,9 @@ BUDGET_CNY=300 python -m collector.run --report-only   # 看板多一节「小�
 > **池子已扩到 40 个**：`watchlist.json` 从 24 条加到 40 条，新增的是 10 个箱子
 > 加 6 个几十元的皮肤（`AK-47 | 板岩`、`AWP | 树蝰` 一类），这些是小资金真正
 > 买得起的部分。名称是按 Steam 标准名手写的，**价格要等第一次真实采集才有**——
-> 本机抓不到 Steam/BUFF（见第十一章实测）。名称若有误，那一行会一直采不到数据
-> 并被排除在横截面之外，不会污染名次；跑一次 `scripts/resolve_buff_ids.py`
-> 可以联网核对全部名称与 BUFF ID。
+> 本机抓不到 Steam（见第十一章实测），但 BUFF 详情接口能通。名称若有误，那一行
+> 会一直采不到数据并被排除在横截面之外，不会污染名次；跑一次
+> `scripts/setup_buff.py` 可以联网核对全部名称与 BUFF ID。
 
 ### 8.5 期望值排序：便宜值不值得占 14 天资金
 
@@ -732,7 +759,7 @@ Actions 里也有同名工作流 `alert-test`（手动触发，10 秒出结果�
 
 | 断点 | 什么时候断 | 现在的检测 |
 |---|---|---|
-| BUFF Cookie | 通常几周，不是几个月 | `fault_signals()` 读到 `Login Required` 就推强提醒，**哪怕 Steam 还活着**（旧逻辑只在「所有源全挂」时报警，Cookie 过期能瞒几周） |
+| BUFF 详情接口改要登录 | 它现在游客可读，哪天变了就是断供 | `fault_signals()` 读到 `Login Required` 就推强提醒，**哪怕 Steam 还活着**；`--buff-check` 一条命令 20 秒确认。**Cookie 过期不在此列**——它只影响解析 ID |
 | 库体积 | 见下节估算，约 12–17 个月 | 体积 ≥ `DB_WARN_MB`（默认 40 MB）进日报；每轮 Actions 日志留一行体积与增速 |
 | 定时任务 | 仓库连续 60 天无提交会被 GitHub 停用 | 每小时有数据提交即算活动；若采集全挂导致长期无提交，`source_down` 会先叫醒你 |
 
@@ -787,28 +814,34 @@ python -m collector.run --maintain --prune-days 400 --apply  # 真删 + VACUUM
 
 1. **国内网络抓不到 Steam**：本机实测 `steamcommunity.com` 连接被重置、`api.steampowered.com` 超时。
    所以采集必须跑在 GitHub Actions（海外 IP）上，本地只做自测。
-2. **BUFF 不带 Cookie 一律返回 `Login Required`**，这是设计如此，不是 bug。
-3. **挂单价 ≠ 成交价**：BUFF 的 `sell_min_price` 是最低挂单，急跌时可能挂着一堆卖不掉的单。
+2. **BUFF 两个接口的登录要求不一样**（2026-11 实测）：搜索 `/api/market/goods`
+   不带 Cookie 返回 `Login Required`；详情 `/api/market/goods/info` 游客可读，
+   直接给 `sell_min_price`。所以采集不依赖 Cookie，解析 `goods_id` 才依赖。
+   这两条会变——变了就跑 `--buff-check` 看是哪一边变了。
+3. **详情响应的结构变过一次**：价格原先在 `data.goods_infos[goods_id]`，
+   现在直接铺在 `data` 顶层且 `goods_infos` 是空 dict。只认旧结构会让每个标的
+   都被判「无有效价格」，表现为「Cookie 配好了、采集 ok=0」。现已两种都兼容。
+4. **挂单价 ≠ 成交价**：BUFF 的 `sell_min_price` 是最低挂单，急跌时可能挂着一堆卖不掉的单。
    看趋势可以，别拿它当"能卖出的价"。
-4. **z-score 在单边行情里会一直很高**，属正常，规则里已降级为 `watch` 不影响强提醒。
-5. **GitHub Actions 的 cron 不准**：UTC 整点是全平台最挤的时刻，官方文档明确说高负载时
+5. **z-score 在单边行情里会一直很高**，属正常，规则里已降级为 `watch` 不影响强提醒。
+6. **GitHub Actions 的 cron 不准**：UTC 整点是全平台最挤的时刻，官方文档明确说高负载时
    scheduled job 会延迟甚至丢弃，所以 collect 已挪到 `:07`、weekly 挪到 `:23`。
    仓库连续 60 天无提交还会自动停用定时任务——本项目每小时提交数据，正常不会触发；
    若采集全挂导致长期无提交，`source_down` 会先叫醒你。
-6. **跨平台价差的两侧都是挂单价**，所以「扣费后有 40% 价差」不等于「能赚 40%」：
+7. **跨平台价差的两侧都是挂单价**，所以「扣费后有 40% 价差」不等于「能赚 40%」：
    真正的成交价取决于当时的对手盘，且两侧挂单量可能极小。看板上带「可考虑」的标的最多
    说明"值得去看一眼盘口"，不是"可以下单"。
-7. **挂刀折扣不是套现**：Steam 余额不可提现、不可转账，折扣 71 折只对
+8. **挂刀折扣不是套现**：Steam 余额不可提现、不可转账，折扣 71 折只对
    "本来就要在 Steam 买游戏"的人成立。想变现只能通过第三方平台，那是另一套成本。
-8. **悠悠进不了预警链路，卡的是时间尺度不是额度**：部分接口限 1 次/300 秒，
+9. **悠悠进不了预警链路，卡的是时间尺度不是额度**：部分接口限 1 次/300 秒，
    40 个标的轮一圈要 200 分钟。预警要的是「一小时内发现异动」，而这个接口
    连跑完一轮都要三个多小时，中间任何一次失败还得从头再来。所以它只做周度校准：
    周一采 5 个重点标的，校准 BUFF ↔ 悠悠价差与日租金，够用且不冒险。
    （改成 public 仓库后 Actions 分钟数不再是限制，限制在于接口频率本身。）
-9. **推送渠道没有"第四条路"**：所有已配渠道同时失败时，只有日志和看板页脚能看到，
+10. **推送渠道没有"第四条路"**：所有已配渠道同时失败时，只有日志和看板页脚能看到，
    不会再有人给你发条消息说"消息没发出去"。这是免费通道的固有限制。
    缓解方式是同时配两条（例如 Server酱 + 邮件），而不是指望单一渠道永远活着。
-10. **悠悠签名算法待真实 appKey 确认，但探测路径已打通**：文档写了
+11. **悠悠签名算法待真实 appKey 确认，但探测路径已打通**：文档写了
    appKey + timestamp + sign，没写清 sign 用什么算法。`scripts/probe_uu_sign.py`
    会同时试 `md5(secret+排序串+secret)` 和 `SHA256withRSA`。
    已实测（2026-11-30）：用假 appKey 打一个刻意不存在的路径
@@ -816,7 +849,7 @@ python -m collector.run --maintain --prune-days 400 --apply  # 真删 + VACUUM
    而不是 404 —— 说明它**先校验签名、后解析路径**。这意味着「路径不存在」
    这个结果本身就等价于「签名通过」，因此不需要知道真实接口路径就能确认签名算法。
    打不通就砍掉悠悠，租赁模块退化为手工填写，不阻塞主线。
-11. **手机端页面的长期边界**：`docs/index.html` 是零外链的纯静态页（无 CDN、无字体、
+12. **手机端页面的长期边界**：`docs/index.html` 是零外链的纯静态页（无 CDN、无字体、
    无 JS 请求，测试 `test_longevity.py` 会盯着这三条），所以不存在「某个前端库停更导致白屏」
    这类风险——它只依赖同目录的两个图标文件和 GitHub Pages 本身。
    两个真实限制：① 页面自包含但数据不自包含，每次看都要联网拿最新的 `index.html`；

@@ -61,22 +61,24 @@ def fault_signals(health, db_mb=None, db_warn_mb=None):
                      for src, ok, fail, msg in health)
 
     if total_ok == 0 and total_fail > 0:
-        # 全挂时只发一条源级告警，但**必须优先认「Cookie 过期」**：
-        # 只用 BUFF 一个源时也走这条分支，说「全部数据源采集失败」会把人
-        # 引去查网络，实际该做的是换 Cookie。
+        # 全挂时只发一条源级告警。若 BUFF 的详情接口开始要登录，
+        # 说明它改了策略（info 原本游客可读），换 Cookie 未必够，
+        # 所以先说清「发生了什么」，再给确认命令，不直接断言「Cookie 过期」。
         if buff_login:
             out.append(("buff_cookie", "strong",
-                        f"BUFF Cookie 已失效（{total_fail} 次请求全部被拒），报价断供。{COOKIE_HINT}"))
+                        f"BUFF 详情接口开始要求登录（{total_fail} 次全被拒），报价断供。"
+                        f"先跑 --buff-check 确认，再更新 Cookie。{COOKIE_HINT}"))
         else:
             out.append(("source_down", "strong",
-                        f"全部数据源采集失败（{total_fail} 次），请检查 Cookie/网络"))
+                        f"全部数据源采集失败（{total_fail} 次），请检查网络或风控拦截"))
     else:
         for src, ok, fail, msg in health:
             if src != "buff" or fail == 0:
                 continue
             if ok == 0 and "Login Required" in (msg or ""):
                 out.append(("buff_cookie", "strong",
-                            f"BUFF Cookie 已失效（{fail} 次请求全部被拒），报价断供。{COOKIE_HINT}"))
+                            f"BUFF 详情接口开始要求登录（{fail} 次全被拒），报价断供。"
+                            f"先跑 --buff-check 确认，再更新 Cookie。{COOKIE_HINT}"))
             elif ok == 0:
                 out.append(("buff_down", "strong", f"BUFF 采集全失败（{fail} 次）：{msg}"))
             elif fail >= ok:
@@ -726,6 +728,68 @@ def cmd_ev(args):
     return 0
 
 
+def cmd_buff_check(args) -> int:
+    """只验 BUFF Cookie 能不能取到数，返回码就是结论。
+
+    不能拿 --fetch 干这个：采集全挂它也 return 0（收尾是
+    analyze_and_report），CI 会显示绿勾而 Cookie 其实是坏的 ——
+    绿色但错误比没有结果更误导，所以单独一个命令、单独的退出码。
+
+    退出码：0 有效 / 3 被要求登录 / 4 池子里没有 goods_id / 1 其它
+
+    注意「没有 Cookie」不在此列：详情接口游客可读，采集本来就不需要它。
+    没有 Cookie 只影响「新增标的时解析 ID」，不该让采集自检报错。
+    """
+    if not config.BUFF_COOKIE:
+        print("· 没有 BUFF_COOKIE —— 采集不需要它（详情接口游客可读），继续。")
+        print("  它只在回填 goods_id 时必要： python scripts/setup_buff.py")
+
+    items = [i for i in load_watchlist() if (i.get("buff_goods_id") or "").strip()]
+    if not items:
+        print("✗ 标的池里一条 buff_goods_id 都没有，BUFF 采集会整批跳过。")
+        print("  先回填： python scripts/setup_buff.py --write-env")
+        return 4
+
+    import requests
+
+    # 不写库：这是自检，不该在 prices.db 里留下探测痕迹
+    probe = items[: max(1, args.limit or 3)]
+    print(f"[buff-check] 探测 {len(probe)}/{len(items)} 个标的（不写库）")
+    ok, last_err = 0, ""
+    with requests.Session() as s:
+        s.headers.update(buff.HEADERS)
+        for idx, it in enumerate(probe):
+            name = it.get("cn_name") or it["market_hash_name"]
+            try:
+                payload = buff.fetch_one(s, it["buff_goods_id"])
+                if payload.get("sell_min") is None:
+                    raise buff.BuffError("返回里没有在售价（可能已下架）")
+                print(f"  ✓ {name}  ¥{payload['sell_min']:,.2f}")
+                ok += 1
+            except Exception as e:                     # noqa: BLE001
+                last_err = str(e)
+                print(f"  ✗ {name}: {e}")
+                if "Login Required" in last_err:
+                    break                              # 后面必然全挂，不用再试
+            if idx < len(probe) - 1:
+                from time import sleep
+                sleep(config.BUFF_INTERVAL)
+
+    if ok:
+        print(f"\n✓ 采集链正常：{ok}/{len(probe)} 个取到了价格")
+        if ok < len(probe):
+            print(f"  有 {len(probe) - ok} 个失败（{last_err}），不影响结论。")
+        return 0
+    if "Login Required" in last_err:
+        print("\n✗ BUFF 详情接口开始要求登录了（2026-11 时它还是游客可读）。")
+        print("  可能是它改了策略，也可能是这台机器的 IP 被风控。")
+        print("  先更新 Cookie 再试： python scripts/setup_buff.py --ask --write-env")
+        return 3
+    print(f"\n? 没取到数据，但错误不是登录问题：{last_err}")
+    print("  这多半是网络或风控，换网络/降频率再试，不必重新取 Cookie。")
+    return 1
+
+
 def cmd_maintain(args):
     """长期运行体检：默认只看不删。
 
@@ -822,6 +886,8 @@ def main(argv=None):
     p.add_argument("--vacuum", action="store_true", help="压缩数据库")
     p.add_argument("--maintain", action="store_true",
                    help="长期运行体检：体积 / 时间跨度 / 年增速，默认不动任何数据")
+    p.add_argument("--buff-check", action="store_true",
+                   help="只验 BUFF Cookie：探 3 个标的，退出码即结论（0 有效 / 3 失效）")
     p.add_argument("--prune-days", type=int, default=0, metavar="天",
                    help="配合 --maintain：试算删掉 N 天前的快照（还要 --apply 才真删）")
     p.add_argument("--apply", action="store_true",
@@ -836,6 +902,8 @@ def main(argv=None):
         store.vacuum()
         print(f"[vacuum] 完成，当前 {store.db_size_mb()} MB")
         return 0
+    if args.buff_check:
+        return cmd_buff_check(args)
     if args.maintain:
         return cmd_maintain(args)
     if args.selftest:

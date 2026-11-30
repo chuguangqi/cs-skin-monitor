@@ -1,0 +1,46 @@
+name: buff-check
+
+# 只验一件事：BUFF 这条采集链现在通不通。
+#
+# 为什么需要它：采集坏了的表现是「几小时后看板还是空的」，
+# 中间隔着一整轮，人很容易以为是别的地方坏了，于是去改代码。
+# 这里只探 3 个标的、不写库、不 commit，20 秒内给结论。
+#
+# 两个事实要分清（2026-11 实测）：
+#   · 详情接口 /goods/info 游客可读 → 采集**不需要** Cookie
+#   · 搜索接口 /goods 需要 Cookie  → Cookie 只用于一次性回填 goods_id
+# 所以本检查失败通常是三件事之一：标的池还没填 goods_id、被风控、网络。
+#
+# 用法：Actions → buff-check → Run workflow。
+#   ok=3 fail=0         → 采集链正常
+#   池子里没有 goods_id  → 先跑 scripts/setup_buff.py 回填
+#   Login Required      → BUFF 改了策略，详情也要登录了，更新 Cookie
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 探测 BUFF
+        env:
+          TZ: Asia/Shanghai
+          BUFF_COOKIE: ${{ secrets.BUFF_COOKIE }}
+        # 退出码即结论：0 有效 / 2 没配 / 3 失效 / 4 池子里没有 goods_id / 1 其它
+        # 不用 --fetch：它采完照样返回 0，Cookie 坏了也显示绿勾。
+        run: python -m collector.run --buff-check --limit 3
