@@ -427,6 +427,13 @@ def build(conn) -> str:
              line-height:1.6; }}
   .banner.warn {{ background:#fff4e6; border:1px solid #ffd8a8; color:#a8560b; }}
   .banner.bad {{ background:#fff5f5; border:1px solid #ffc9c9; color:#c92a2a; }}
+  /* 横幅里会写命令和字段名（buff_goods_id / resolve_buff_ids.py）。
+     390px 宽下长串会把行撑破。用 overflow-wrap:anywhere 而不是 break-all：
+     后者会把 BUFF_COOKIE 这类单词从中间腰斩（实测断成 BUFF_CO + OKIE），
+     前者优先在空格断行，只有真放不下才强制断。 */
+  code {{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+          font-size:.92em; background:rgba(0,0,0,.055); padding:1px 4px;
+          border-radius:3px; overflow-wrap:anywhere; word-break:break-word; }}
   .arb-ok {{ color:var(--accent); font-weight:600; }}
   .arb-bad {{ color:var(--muted); }}
   .arb-yes {{ background:#f1f8ff; }}
