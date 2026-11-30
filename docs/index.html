@@ -165,9 +165,9 @@
 </style></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
-    <div class="stamp">页面 2026-11-30 22:35 · 数据 还没有成功采集过数据</div>
+    <div class="stamp">页面 2026-11-30 22:52 · 数据 还没有成功采集过数据</div>
   </div>
-  <nav class="jump"><a href="#sig-strong">强信号</a><a href="#rank">最便宜</a><a href="#ev">期望值</a><a href="#rental">租赁</a><a href="#prices">全池价格</a><a href="#arb">比价</a><a href="#sig-all">全部信号</a></nav>
+  <nav class="jump"><a href="#sig-strong">强信号</a><a href="#rank">最便宜</a><a href="#ev">期望值</a><a href="#rental">租赁</a><a href="#calendar">事件</a><a href="#prices">全池价格</a><a href="#arb">比价</a><a href="#sig-all">全部信号</a></nav>
   <div class="banner bad"><b>还没有成功采集过数据</b>。标的池里 24 个标的都还没有 <code>buff_goods_id</code>，BUFF 采集器会整批跳过、一行报价都拿不到。先跑 <code>scripts/resolve_buff_ids.py</code> 回填（本地需配 <code>BUFF_COOKIE</code>），再等一轮 Actions。</div>
   <div class="lead">
     <div class="box">
@@ -218,6 +218,41 @@
 
   <h2 id="arb">跨平台比价（已扣手续费）</h2>
   <p class='muted empty'>暂无可比较的标的。跨平台价差需要同一标的在两个及以上平台都有报价；只配了 Steam 时这里会一直是空的。</p>
+
+  <h2 id="calendar">事件日历：绝版、冻结、行动 <span class="n">（人工核实清单，来源逐条写在 note）</span></h2><p class="hint">事件不是预测。Valve 不预告内容，所以日历里<b>几乎不会出现未来的事件</b>——空着是常态，不是功能坏了。它的价值是把已发生的事件和价格对齐：同类事件后 14 天实际涨了多少（锚点 = 事件日之后第一个采样点，窗口不足按删失处理、不填充）。样本内同类事件通常只有一两个，中位数不构成结论；事件条目维护在 <code>events.json</code>，每条必须带来源。</p>
+  <div class="tw"><table>
+    <thead><tr><th scope="col">事件</th><th scope="col" class="num">距今</th>
+    <th scope="col">关联标的</th><th scope="col">实证</th></tr></thead>
+    <tbody>
+        <tr>
+          <td class="name" data-label="">Valve 冻结稀有掉落池：退役箱彻底停止游戏内掉落
+            <span class="sub">2026-01-09｜掉落池冻结</span></td>
+          <td class="num" data-label="距今">已过 325 天</td>
+          <td data-label="关联标的">英勇大行动武器箱</td>
+          <td data-label="事件后 14 天实证"><span class="muted">还没有可用实证（窗口缺数据的事件按删失处理）</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">裂空武器箱（Fever Case）发布并进入每周掉落池
+            <span class="sub">2025-03-31｜新箱发布</span></td>
+          <td class="num" data-label="距今">已过 609 天</td>
+          <td data-label="关联标的">裂空武器箱</td>
+          <td data-label="事件后 14 天实证"><span class="muted">还没有可用实证（窗口缺数据的事件按删失处理）</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">千瓦武器箱发布，蛇噬武器箱同期退出每周掉落
+            <span class="sub">2024-02-06｜新箱发布</span></td>
+          <td class="num" data-label="距今">已过 1028 天</td>
+          <td data-label="关联标的">千瓦武器箱</td>
+          <td data-label="事件后 14 天实证"><span class="muted">还没有可用实证（窗口缺数据的事件按删失处理）</span></td>
+        </tr>
+        <tr>
+          <td class="name" data-label="">英勇行动（Operation Bravo）结束，行动箱停止发放
+            <span class="sub">2014-02-05｜行动结束</span></td>
+          <td class="num" data-label="距今">已过 4681 天</td>
+          <td data-label="关联标的">英勇大行动武器箱</td>
+          <td data-label="事件后 14 天实证"><span class="muted">还没有可用实证（窗口缺数据的事件按删失处理）</span></td>
+        </tr></tbody>
+  </table></div>
 
   <h2 id="sig-all">全部信号 <span class="n">（最近 0 条）</span></h2>
   <ul class="sig"><li class='muted'>暂无信号（数据量够了才会触发）</li></ul>

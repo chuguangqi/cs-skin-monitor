@@ -9,8 +9,8 @@
 import html
 from datetime import datetime, timezone
 
-from . import (compare, config, cross_section, ev, fees, icons, indicators,
-               rental, smallcap, store)
+from . import (compare, config, cross_section, eventcal, ev, fees, icons,
+               indicators, rental, smallcap, store)
 
 LEVEL_CN = {"strong": "强", "notice": "提示", "watch": "观察"}
 
@@ -367,6 +367,54 @@ def _rental_section(rows, horizon: int = 14, limit: int = 40) -> str:
   </table></div>"""
 
 
+def _calendar_section(events: list[dict] | None = None) -> str:
+    """事件日历：清单常驻（事件是人工核实的事实，不依赖采集数据），
+    实证列在库里有价格后自动出现。
+
+    必须写清「未来事件几乎恒为空」：Valve 不预告内容，日历不是预测工具，
+    把空日历说成「暂无即将到来的事件」会让人以为功能坏了或漏采了。
+    """
+    head = ('<h2 id="calendar">事件日历：绝版、冻结、行动 '
+            '<span class="n">（人工核实清单，来源逐条写在 note）</span></h2>')
+    hint = (f'<p class="hint">事件不是预测。Valve 不预告内容，所以日历里'
+            f'<b>几乎不会出现未来的事件</b>——空着是常态，不是功能坏了。'
+            f'它的价值是把已发生的事件和价格对齐：同类事件后 {eventcal.DEFAULT_AFTER_DAYS} 天'
+            f'实际涨了多少（锚点 = 事件日之后第一个采样点，窗口不足按删失处理、不填充）。'
+            f'样本内同类事件通常只有一两个，中位数不构成结论；'
+            f'事件条目维护在 <code>events.json</code>，每条必须带来源。</p>')
+    if not events:
+        return (head + hint +
+                '<p class="muted empty">events.json 还没有条目。'
+                '要记录新事件就加一条（date / type / name / note 带来源）。</p>')
+    trs = []
+    for r in events:
+        when = (f"已过 {-r['days']} 天" if r["days"] < 0
+                else ("今天" if r["days"] == 0 else f"{r['days']} 天后"))
+        ev_ = r["evidence"]
+        if ev_["n"]:
+            emp = (f"n={ev_['n']} 中位 {ev_['median_pct']:+.1f}%"
+                   f"（{ev_['min_pct']:+.1f}%~{ev_['max_pct']:+.1f}%）"
+                   + (f"｜{html.escape(ev_['note'])}" if ev_["note"] else ""))
+        else:
+            emp = f'<span class="muted">{html.escape(ev_["note"])}</span>'
+        scope = html.escape("、".join(r["matched_items"])) if r["matched_items"] \
+            else '<span class="muted">池内无对应标的</span>'
+        trs.append(f"""
+        <tr>
+          <td class="name" data-label="">{html.escape(r['name'])}
+            <span class="sub">{r['date']}｜{html.escape(r['type_cn'])}</span></td>
+          {_td("距今", html.escape(when), 'num')}
+          {_td("关联标的", scope, '')}
+          {_td(f"事件后 {eventcal.DEFAULT_AFTER_DAYS} 天实证", emp, '')}
+        </tr>""")
+    return f"""{head}{hint}
+  <div class="tw"><table>
+    <thead><tr><th scope="col">事件</th><th scope="col" class="num">距今</th>
+    <th scope="col">关联标的</th><th scope="col">实证</th></tr></thead>
+    <tbody>{''.join(trs)}</tbody>
+  </table></div>"""
+
+
 def _freshness(conn) -> dict:
     """数据新鲜度。没有这段，「没消息」和「没情况」在用户眼里完全一样。"""
     last = store.last_ok_fetch(conn)
@@ -475,6 +523,16 @@ def build(conn) -> str:
     arb = compare.scan(conn, items, lock_days=config.LOCK_DAYS)
     ast = compare.stats(arb)
     arb_html = _arb_table(arb)
+
+    # 事件清单是人工核实的事实，加载失败要报出来而不是静默让节消失
+    try:
+        events = eventcal.load_events()
+        cal_res = eventcal.build(conn, events) if events else None
+        cal_html = _calendar_section(cal_res["rows"] if cal_res else None)
+    except ValueError as e:
+        cal_html = ('<h2 id="calendar">事件日历</h2>'
+                    f'<div class="banner bad">events.json 有问题：{html.escape(str(e))}'
+                    f'</div>')
     rk = cross_section.rank_any(conn, src=config.LABEL_SRC,
                                 platform=config.LABEL_PLATFORM, items=items)
     rank_html = _rank_table(rk)
@@ -518,6 +576,8 @@ def build(conn) -> str:
         jumps.append(("#ev", "期望值"))
     # 租赁节常驻（年化口径不依赖数据），锚点永远有效
     jumps.append(("#rental", "租赁"))
+    # 事件清单是人工维护的事实，常驻
+    jumps.append(("#calendar", "事件"))
     if 'id="budget"' in budget_html:
         jumps.append(("#budget", "小资金"))
     jumps += [("#prices", "全池价格"), ("#arb", "比价"), ("#sig-all", "全部信号")]
@@ -743,6 +803,8 @@ def build(conn) -> str:
 
   <h2 id="arb">跨平台比价（已扣手续费）</h2>
   {arb_html}
+
+  {cal_html}
 
   <h2 id="sig-all">全部信号 <span class="n">（最近 {len(sigs)} 条）</span></h2>
   <ul class="sig">{sig_html}</ul>

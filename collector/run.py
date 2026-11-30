@@ -7,8 +7,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import (config, cross_section, dataset, ev, indicators, notify, rental,
-               report, rules, scalp, smallcap, store)
+from . import (config, cross_section, dataset, eventcal, ev, indicators, notify,
+               rental, report, rules, scalp, smallcap, store)
 from .cross_section import DEFAULT_WEIGHTS, SIGNAL_CN
 from .forecast import labels as labelmod
 from .rules import Signal
@@ -912,6 +912,47 @@ def cmd_rental(args):
     return 0
 
 
+def cmd_events(args):
+    """事件日历：已核实的事件清单 + 库里有价格时的 14 天窗口实证。"""
+    try:
+        events = eventcal.load_events()
+    except ValueError as e:
+        print(f"✗ 事件文件有问题：{e}")
+        return 2
+    if not events:
+        print(f"[events] {config.EVENTS_PATH} 不存在。日历空着不是故障——"
+              "Valve 不预告内容，本来就没有「未来的事件」可填；"
+              "要记录新事件就往 events.json 里加一条（date/type/name/note 带来源）")
+        return 0
+    with store.connect() as conn:
+        res = eventcal.build(conn, events, after_days=eventcal.DEFAULT_AFTER_DAYS)
+    ad = res["after_days"]
+    print(f"[events] 事件 {len(res['rows'])} 条｜实证窗口 {ad} 天｜"
+          f"锚点=事件日之后第一个采样点，窗口不足按右删失处理、不填充")
+    for r in res["rows"]:
+        when = (f"已过 {-r['days']} 天" if r["days"] < 0 else
+                (f"就是今天" if r["days"] == 0 else f"{r['days']} 天后"))
+        scope = f"｜关联 {'、'.join(r['matched_items'])}" if r["matched_items"] else ""
+        print(f"  {r['date']} [{r['type_cn']}] {r['name']}｜{when}{scope}")
+        ev = r["evidence"]
+        if ev["n"]:
+            rets = "、".join(f"{x:+.1f}%" for x in r["returns"])
+            print(f"      实证：n={ev['n']}（删失 {ev['censored']}）"
+                  f" 中位 {ev['median_pct']:+.2f}% 均值 {ev['mean_pct']:+.2f}%"
+                  f" 范围 [{ev['min_pct']:+.2f}%, {ev['max_pct']:+.2f}%]"
+                  f"｜逐事件 {rets}｜{ev['note']}")
+        else:
+            print(f"      实证：{ev['note']}")
+        if r["note"]:
+            print(f"      （{r['note']}）")
+    future = [r for r in res["rows"] if r["days"] >= 0]
+    if not future:
+        print("[events] 未来事件：无。这不是缺陷——Valve 不预告内容，"
+              "日历的可预告事件几乎恒为零；模块的价值是把已发生的事件"
+              "变成实证，事件发生时数据会自己撞见它")
+    return 0
+
+
 def cmd_maintain(args):
     """长期运行体检：默认只看不删。
 
@@ -1004,6 +1045,8 @@ def main(argv=None):
                    help="统一期望值排序：把「便宜」换算成 bp/天，含 15% 年化门槛")
     p.add_argument("--rental", action="store_true",
                    help="租赁底仓：真实年化、网传数字错在哪、池内哪些适合出租")
+    p.add_argument("--events", action="store_true",
+                   help="事件日历：已核实的事件清单 + 事件后 14 天窗口实证")
     p.add_argument("--buckets", type=int, default=3,
                    help="EV 分桶数（默认 3：贵/中间/便宜）")
     p.add_argument("--budget", type=float, default=None, metavar="元",
@@ -1055,6 +1098,8 @@ def main(argv=None):
         return cmd_ev(args)
     if args.rental:
         return cmd_rental(args)
+    if args.events:
+        return cmd_events(args)
     if args.fetch:
         return cmd_fetch(args)
 

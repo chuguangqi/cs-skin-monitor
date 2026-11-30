@@ -47,6 +47,7 @@ DB_PATH = Path(os.getenv("DB_PATH") or DATA_DIR / "prices.db")
 DOCS_DIR = Path(os.getenv("DOCS_DIR") or ROOT / "docs")
 WATCHLIST_PATH = ROOT / "watchlist.json"
 PLATFORMS_PATH = Path(os.getenv("PLATFORMS_PATH") or ROOT / "platforms.json")
+EVENTS_PATH = Path(os.getenv("EVENTS_PATH") or ROOT / "events.json")
 
 # Steam 市场：currency=23 是人民币，country=CN
 STEAM_CURRENCY = os.getenv("STEAM_CURRENCY", "23")
