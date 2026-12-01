@@ -28,13 +28,23 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
     name = item["cn_name"] or item["market_hash_name"]
     out: list[Signal] = []
 
-    # 1) 急跌：24h 跌幅超阈值
+    # 1) 急跌：24h 跌幅超阈值。跌幅 ≥ 大跌关注线（BIGMOVE_PCT）时升级为
+    #    「大跌提醒」——同一事件只响一次，不与 8% 那条重复打扰。
     if st["chg_24h"] is not None and st["chg_24h"] <= -config.TH_P24H_DROP:
-        out.append(Signal(
-            "drop_24h", "strong",
-            f"{name} 24 小时跌 {abs(st['chg_24h']):.1f}%，现价 ¥{st['last']:.2f}",
-            {"chg_24h": round(st["chg_24h"], 2), "price": st["last"]},
-        ))
+        if st["chg_24h"] <= -config.BIGMOVE_PCT:
+            out.append(Signal(
+                "big_move_down", "strong",
+                f"{name} 24 小时跌 {abs(st['chg_24h']):.1f}%（¥{st['base_24h']:.2f}"
+                f" → ¥{st['last']:.2f}），超过 {config.BIGMOVE_PCT:.0f}% 关注线",
+                {"chg_24h": round(st["chg_24h"], 2), "price": st["last"],
+                 "base_24h": st["base_24h"]},
+            ))
+        else:
+            out.append(Signal(
+                "drop_24h", "strong",
+                f"{name} 24 小时跌 {abs(st['chg_24h']):.1f}%，现价 ¥{st['last']:.2f}",
+                {"chg_24h": round(st["chg_24h"], 2), "price": st["last"]},
+            ))
 
     # 2) 大涨提醒：24h 涨幅超关注线（用户点名需求：科林斯遗产等涨 20% 提醒，
     #    全池生效）。与急跌对称；拉高监测（micro_signals）看小时级速率，
@@ -58,7 +68,30 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
             {"chg_7d": round(st["chg_7d"], 2), "cnt_chg": round(st["cnt_chg_24h"], 1)},
         ))
 
-    # 4) 偏离均值：z-score 超阈值，提示回归风险
+    # 4) 在售数量异动：24h 在售量骤增/骤降超阈值。数量是价格的先行指标——
+    #    骤降常先于涨价（扫货/囤积），骤增常先于砸盘（出货/砸盘）。消息带
+    #    当日价格语境，纯数量异动不猜方向，只提示「值得看一眼」。
+    if st["cnt_chg_24h"] is not None and abs(st["cnt_chg_24h"]) >= config.TH_SUPPLY_SHOCK:
+        chg24 = st["chg_24h"]
+        if st["cnt_chg_24h"] < 0:
+            if chg24 is not None and chg24 > 0:
+                ctx = f"价格 24h {_pct(chg24)}，量先于价收缩，疑似资金进场"
+            else:
+                ctx = f"价格 24h {_pct(chg24)}，量在价先异动"
+            out.append(Signal(
+                "supply_shrink", "watch",
+                f"{name} 在售量 24h 骤降 {abs(st['cnt_chg_24h']):.0f}%（{ctx}）",
+                {"cnt_chg_24h": round(st["cnt_chg_24h"], 1)},
+            ))
+        else:
+            out.append(Signal(
+                "supply_surge", "watch",
+                f"{name} 在售量 24h 骤增 {st['cnt_chg_24h']:.0f}%，"
+                f"价格 24h {_pct(chg24)}，抛压信号",
+                {"cnt_chg_24h": round(st["cnt_chg_24h"], 1)},
+            ))
+
+    # 5) 偏离均值：z-score 超阈值，提示回归风险
     if abs(st["zscore"]) >= config.TH_ZSCORE:
         direction = "高于" if st["zscore"] > 0 else "低于"
         out.append(Signal(
@@ -68,7 +101,7 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
             {"zscore": round(st["zscore"], 2)},
         ))
 
-    # 5) 持仓止损
+    # 6) 持仓止损
     if pos and pos["buy_price"] and st["last"] <= pos["buy_price"] * (1 + config.TH_POS_STOP / 100):
         pnl = (st["last"] / pos["buy_price"] - 1) * 100
         out.append(Signal(
@@ -77,7 +110,7 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
             {"pnl": round(pnl, 2), "cost": pos["buy_price"]},
         ))
 
-    # 6) 可售提醒：7 天冷却快到期
+    # 7) 可售提醒：7 天冷却快到期
     if pos and pos["trade_lock_until"]:
         try:
             left = (datetime.fromisoformat(pos["trade_lock_until"]) -
