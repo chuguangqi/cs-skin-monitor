@@ -816,6 +816,74 @@ def cmd_buff_check(args) -> int:
     return 1
 
 
+def cmd_backfill_history(args):
+    """一次性回补 BUFF 历史日线到快照表（src=buff）。
+
+    数据源：/api/market/goods/price_history/buff/v2（在售最低价，按天）。
+    该端点需要有效 Cookie——所以这是一次性/低频动作，不是日常采集环节；
+    Cookie 过期时它失败，但不影响每小时的真实采集（info 接口游客可读）。
+    写入走 save_snapshot 的 INSERT OR REPLACE，重复跑幂等，不产生脏数据。
+    """
+    import time as _time
+
+    import requests
+
+    items = load_watchlist()
+    targets = [i for i in items if i.get("buff_goods_id")]
+    if args.only:
+        keys = [k.strip() for k in args.only.split(",") if k.strip()]
+        targets = [it for it in targets
+                   if any(k in (it.get("market_hash_name") or "")
+                          or k in (it.get("cn_name") or "") for k in keys)]
+        if not targets:
+            print(f"[backfill] --only {args.only!r} 没有匹配到任何标的，退出")
+            return 2
+
+    store.init_db()
+    with store.connect() as conn:
+        store.upsert_items(conn, items)
+        rows = store.active_items(conn)
+    want = {it.get("market_hash_name") for it in targets}
+    rows = [r for r in rows if r["market_hash_name"] in want]
+    if not rows:
+        print("[backfill] 标的池为空，退出")
+        return 2
+
+    print(f"[backfill] {len(rows)} 个标的 × 最近 {args.history_days} 天，"
+          f"间隔 {config.BUFF_INTERVAL}s（预计 ~{len(rows) * config.BUFF_INTERVAL / 60:.0f} 分钟）")
+    ok = fail = points = 0
+    oldest = newest = None
+    with requests.Session() as s:
+        for idx, row in enumerate(rows):
+            gid = row["buff_goods_id"]
+            try:
+                pts = buff.fetch_price_history(s, gid, days=args.history_days)
+            except Exception as e:                     # noqa: BLE001
+                fail += 1
+                print(f"  [backfill] FAIL {row['market_hash_name']} -> {e}")
+                if "Login Required" in str(e):
+                    print("  [backfill] 历史接口要求登录，Cookie 失效即中止。"
+                          "先跑 --buff-check 确认，再更新 Cookie。")
+                    break
+            else:
+                with store.connect() as c:
+                    for ts, price in pts:
+                        store.save_snapshot(c, row["id"], "buff",
+                                            sell_min=price,
+                                            ts=ts.replace(microsecond=0).isoformat())
+                ok += 1
+                points += len(pts)
+                if pts:
+                    oldest = min(oldest, pts[0][0]) if oldest else pts[0][0]
+                    newest = max(newest, pts[-1][0]) if newest else pts[-1][0]
+                print(f"  [backfill] OK {row['market_hash_name']}: {len(pts)} 点")
+            if idx < len(rows) - 1:
+                _time.sleep(config.BUFF_INTERVAL)
+    span = (f"{oldest:%Y-%m-%d} ~ {newest:%Y-%m-%d}" if oldest and newest else "无数据")
+    print(f"[backfill] 完成 ok={ok} fail={fail} 共 {points} 点，跨度 {span}")
+    return 0 if fail == 0 else 1
+
+
 def cmd_scalp(args):
     """这笔本金一个月能周转几次、费率吃掉多少、想赚到 X 元每轮要涨多少。"""
     import json
@@ -1092,6 +1160,10 @@ def main(argv=None):
                    help="长期运行体检：体积 / 时间跨度 / 年增速，默认不动任何数据")
     p.add_argument("--buff-check", action="store_true",
                    help="只验 BUFF Cookie：探 3 个标的，退出码即结论（0 有效 / 3 失效）")
+    p.add_argument("--backfill-history", action="store_true",
+                   help="一次性回补 BUFF 历史日线（需有效 Cookie，K线/60日位置立刻可用）")
+    p.add_argument("--history-days", type=int, default=365, metavar="天",
+                   help="--backfill-history 用：回补最近 N 天（默认 365）")
     p.add_argument("--prune-days", type=int, default=0, metavar="天",
                    help="配合 --maintain：试算删掉 N 天前的快照（还要 --apply 才真删）")
     p.add_argument("--apply", action="store_true",
@@ -1108,6 +1180,8 @@ def main(argv=None):
         return 0
     if args.buff_check:
         return cmd_buff_check(args)
+    if args.backfill_history:
+        return cmd_backfill_history(args)
     if args.maintain:
         return cmd_maintain(args)
     if args.selftest:
