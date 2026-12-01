@@ -118,6 +118,16 @@ def cmd_fetch(args):
                     store.set_item_id(conn, row["id"], "uu", it["uu_template_id"])
         rows = store.active_items(conn)
 
+    # --only 是 watch 高频采集的节流阀，过滤必须传导到 rows：
+    # 上面那行会从库里重读全部活跃标的，把前面的过滤丢掉——
+    # 表现为 watch 名单 1 个标的、实际 30 分钟把全池 41 个都打一遍
+    # BUFF（429 率随之上升）。过滤后匹配库里的正式 id 才能落快照，
+    # 所以在 active_items 之后按 market_hash_name 收缩，而不是只用过滤前的 items。
+    if args.only:
+        want = {it.get("market_hash_name") for it in items}
+        rows = [r for r in rows if r["market_hash_name"] in want]
+        print(f"[fetch] --only 收缩后实际采集 {len(rows)} 个")
+
     if args.limit:
         rows = rows[: args.limit]
 
