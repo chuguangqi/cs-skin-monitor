@@ -3,6 +3,7 @@
 回测的价值全在诚实：样本不足就报 0，未来没发生就跳过，
 命中只算方向一致——这四条必须离线钉死，防止回测数字美化。
 """
+import math
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -117,3 +118,80 @@ class TestAggregate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestVerdictBacktest(unittest.TestCase):
+    """K 线买入判定回测：判定词 × 命中 × 平均收益，同一 walk-forward 机器。"""
+
+    def test_lean_active_mapping(self):
+        for w in ("可买入", "偏多·观望", "偏空·观望", "不建议买入"):
+            self.assertTrue(backtest.lean_active(w))
+        for w in ("观望", "样本不足", "不存在"):
+            self.assertFalse(backtest.lean_active(w))
+
+    def test_topping_series_gives_bearish_bucket(self):
+        # 冲顶回落：close 落在区间顶部 83% → 偏空·观望（score -2）
+        prices = [50, 60, 70, 80, 90, 100, 110, 108, 106, 104, 102, 100,
+                  98, 96, 94, 92, 90, 88, 86, 84]
+        st = backtest.evaluate_verdict(daily(prices))
+        # 顶部回落序列实测出「不建议买入」（score -5：顶部-2 + 均线下移-1 + 连跌-1 + 破位-1）
+        self.assertIn("不建议买入", st["by_verdict"])
+        b = st["by_verdict"]["不建议买入"]
+        self.assertGreater(b["n"], 0)
+        self.assertLessEqual(b["hit"], b["n"])
+        self.assertIsNotNone(b["hit_pct"])
+
+    def test_v_bottom_gives_some_bucket(self):
+        # V 底反弹：至少出判定，且全部落在桶里（观望也算如实记录）
+        prices = [100, 96, 92, 88, 84, 80, 76, 72, 68, 64, 60, 56, 52, 48,
+                  44, 40, 44, 48, 52, 56]
+        st = backtest.evaluate_verdict(daily(prices))
+        self.assertGreater(st["n"], 0)
+        self.assertTrue(all(w in backtest.VERDICT_LEAN for w in st["by_verdict"]))
+
+    def test_insufficient_history(self):
+        st = backtest.evaluate_verdict(daily([100, 101, 102]))
+        self.assertEqual(st["n"], 0)
+        self.assertIn("历史不足", st["note"])
+
+    def test_hit_pct_none_for_flat_word(self):
+        # 观望词无方向：hit_pct 必须为 None（不算命中分母）；
+        # 方向型判定词 hit_pct 必须有值
+        prices = [50, 60, 70, 80, 90, 100, 110, 108, 106, 104, 102, 100,
+                  98, 96, 94, 92, 90, 88, 86, 84, 82, 80, 78, 76, 74]
+        st = backtest.evaluate_verdict(daily(prices))
+        for w, b in st["by_verdict"].items():
+            if not backtest.lean_active(w):
+                self.assertIsNone(b["hit_pct"])
+            else:
+                self.assertIsNotNone(b["hit_pct"])
+
+
+class TestVerdictTableRender(unittest.TestCase):
+    """看板 #backtest 节必须渲染 K 线判定回测表（合成数据）。"""
+
+    def test_vtable_renders(self):
+        import json
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        from pathlib import Path
+
+        from collector import config, report, store
+
+        tmp = Path(tempfile.mkdtemp()) / "t.db"
+        config.DB_PATH = tmp
+        store.init_db()
+        wl = json.loads(Path("watchlist.json").read_text(encoding="utf-8"))["items"][:2]
+        base = datetime(2026, 9, 1, tzinfo=timezone.utc)
+        with store.connect() as conn:
+            store.upsert_items(conn, wl)
+            rows = store.active_items(conn)
+            for i in range(200):        # 200 天日线，足够回测
+                ts = (base + timedelta(days=i)).isoformat()
+                p = 50 + 30 * math.sin(i / 20) + i * 0.05
+                for it in rows:
+                    store.save_snapshot(conn, it["id"], "buff",
+                                    sell_min=round(p, 2), ts=ts)
+            html = report.build(conn)
+        self.assertIn("K 线买入判定回测", html)
+        self.assertIn("判定词", html)
