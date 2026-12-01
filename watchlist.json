@@ -243,6 +243,13 @@
       "market_hash_name": "MAC-10 | Neon Rider (Field-Tested)",
       "category": "冲锋枪",
       "buff_goods_id": "35415"
+    },
+    {
+      "cn_name": "沙漠之鹰 | 科林斯遗产（崭新出厂）",
+      "market_hash_name": "Desert Eagle | Corinthian (Factory New)",
+      "category": "手枪",
+      "buff_goods_id": "34402",
+      "watch": true
     }
   ]
 }
