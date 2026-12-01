@@ -37,9 +37,11 @@ def _at_or_after(pts, cutoff):
 def _eval_point(pts, i, horizon_days: int) -> dict | None:
     """对第 i 个时点做一次「当时可见 → 预测 → 看未来」的完整评估。
 
+    pts 元素兼容两种形态：(ts, price) 与 (ts, price, sell_cnt, buy_cnt)——
+    后者让供给因子在回测里用真实计数（小时级采样段有挂单量）。
     返回 None = 该时点不满足评估条件（历史不足/未来无数据），跳过。
     """
-    t, price_t = pts[i]
+    t, price_t = pts[i][0], pts[i][1]
     prior = pts[:i]
     if len(prior) < MIN_PRIOR:
         return None
@@ -47,9 +49,7 @@ def _eval_point(pts, i, horizon_days: int) -> dict | None:
     if len(in60) < MIN_IN_WINDOW:
         return None
 
-    pred = predict([(p[0], p[1], None, None) for p in prior]
-                   + [(t, price_t, None, None)],
-                   horizon_days=horizon_days)
+    pred = predict(list(prior) + [pts[i]], horizon_days=horizon_days)
     if pred is None:
         return None
 
@@ -67,7 +67,8 @@ def _eval_point(pts, i, horizon_days: int) -> dict | None:
 
 
 def evaluate(pts, horizon_days: int = HORIZON_DAYS) -> dict:
-    """单标的 walk-forward 回测。pts 升序 [(ts, price)]。
+    """单标的 walk-forward 回测。pts 升序 [(ts, price)] 或
+    [(ts, price, sell_cnt, buy_cnt)]（带计数时供给因子用真实数据）。
 
     返回统计 dict：n（可评估预测数）、方向命中、平均真实收益、
     flat 预测占比。样本不足时 n=0 且 note 说明原因。
