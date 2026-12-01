@@ -17,7 +17,16 @@ FIXTURES = Path(__file__).parent / "fixtures"
 class TestResolve(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp()) / "watchlist.json"
-        shutil.copy(ROOT / "watchlist.json", self.tmp)
+        wl = json.loads((ROOT / "watchlist.json").read_text(encoding="utf-8"))
+        # 真实 watchlist 的 buff_goods_id 已于 2026-11-30 全量回填，而本类
+        # 测的是「解析空 id」的行为（写入/跳过/歧义/未完成信号）——拷贝后
+        # 统一清零恢复待解析状态，否则测试结果取决于宿主机是否回填过
+        # （2026-12-01 实测：回填后 5 个用例误绿/误红）。
+        for it in wl.get("items", []):
+            if isinstance(it, dict) and "buff_goods_id" in it:
+                it["buff_goods_id"] = 0
+        self.tmp.write_text(json.dumps(wl, ensure_ascii=False, indent=2),
+                            encoding="utf-8")
 
     def tearDown(self):
         shutil.rmtree(self.tmp.parent, ignore_errors=True)
@@ -42,10 +51,10 @@ class TestResolve(unittest.TestCase):
         # 唯一匹配 → 写入
         self.assertEqual(by_name["AK-47 | Redline (Field-Tested)"]["buff_goods_id"], "35153")
         self.assertEqual(by_name["AWP | Dragon Lore (Factory New)"]["buff_goods_id"], "48901")
-        # 同标准名多商品 → 判歧义，不写入（宁可空着也不写错）
-        self.assertIsNone(by_name["★ Karambit | Doppler (Factory New)"]["buff_goods_id"])
-        # 夹具里没有 → 保持为空
-        self.assertIsNone(by_name["AK-47 | Asiimov (Field-Tested)"]["buff_goods_id"])
+        # 同标准名多商品 → 判歧义，不写入（宁可空着也不写错；0=setUp 清零的待解析态）
+        self.assertEqual(by_name["★ Karambit | Doppler (Factory New)"]["buff_goods_id"], 0)
+        # 夹具里没有 → 保持待解析态
+        self.assertEqual(by_name["AK-47 | Asiimov (Field-Tested)"]["buff_goods_id"], 0)
         # 存在未完成项时返回非 0，便于当"未完成"信号
         self.assertEqual(rc, 1)
 

@@ -141,7 +141,12 @@ def cmd_fetch(args):
         if name == "steam":
             # Steam 20 次/分、1000 次/天，是全链路最贵的一环，
             # 因此单独限流：只采最核心的前 N 个，其余交给 BUFF。
-            target = rows[: args.steam_limit] if args.steam_limit else rows
+            # steam_limit=0 语义=完全跳过 Steam（不是「采全部」——那会让
+            # 被 429 风控的出口 IP 逐个 30 秒退避，40 个拖死整个 job）。
+            if not args.steam_limit:
+                print(f"[fetch] steam: --steam-limit 0，跳过（价格由本地补采）")
+                continue
+            target = rows[: args.steam_limit]
             print(f"[fetch] steam 采样 {len(target)}/{len(rows)} 个")
             ok, fail = steam.collect(
                 target,
@@ -1059,7 +1064,7 @@ def main(argv=None):
     p.add_argument("--sources", default="steam,buff", help="逗号分隔，默认 steam,buff")
     p.add_argument("--limit", type=int, default=0, help="只取前 N 个标的（调试用）")
     p.add_argument("--steam-limit", type=int, default=0,
-                   help="Steam 单独限流：只采前 N 个核心标的，其余只走 BUFF")
+                   help="Steam 单独限流：只采前 N 个核心标的；0=完全跳过 Steam（其余只走 BUFF）")
     p.add_argument("--db", default=None, help="覆盖数据库路径")
     p.add_argument("--vacuum", action="store_true", help="压缩数据库")
     p.add_argument("--maintain", action="store_true",

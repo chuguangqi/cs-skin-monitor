@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -177,6 +178,14 @@ class TestLoadDotenv(unittest.TestCase):
 
 
 class TestMainExitCodes(unittest.TestCase):
+    def setUp(self):
+        # 回填完成后本机 .env 里有真实 BUFF_COOKIE，config 在 import 时
+        # 会把它读成模块常量——「无 Cookie」分支的测试必须显式清空，
+        # 否则测试结果取决于宿主机有没有登录过（2026-12-01 实测踩坑）。
+        p = mock.patch.object(config, "BUFF_COOKIE", "")
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_check_only_ok(self):
         self.assertEqual(sb.main(["--check-only", "--cookie", GOOD]), 0)
 
