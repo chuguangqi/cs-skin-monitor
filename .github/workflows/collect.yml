@@ -29,7 +29,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
@@ -64,6 +64,10 @@ jobs:
         if: steps.ready.outputs.ready == 'true'
         env:
           TZ: Asia/Shanghai
+          # 2026-11-30 排障教训：Python 默认全缓冲，job 被 timeout 杀掉时
+          # 缓冲区来不及刷出，日志里 14 分钟零输出、完全无法定位卡点。
+          # 加 -u 让每一行实时落日志。
+          PYTHONUNBUFFERED: "1"
           BUFF_COOKIE: ${{ secrets.BUFF_COOKIE }}
           # ---- 推送渠道：配哪条走哪条，可同时配多条互为备份 ----
           # 没配任何一条时不会静默失败，日志里会打 DRY RUN 全文
