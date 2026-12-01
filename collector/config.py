@@ -56,8 +56,11 @@ STEAM_INTERVAL = float(os.getenv("STEAM_INTERVAL", "3.1"))  # 20 次/分钟 → 
 STEAM_TIMEOUT = float(os.getenv("STEAM_TIMEOUT", "20"))
 
 # BUFF 网页接口需要登录态 Cookie，不带就返回 {"code":"Login Required"}
+# 间隔 1.5s 时 Actions 出口 IP 实测 14/40 撞 429（2026-12-01 首轮线上数据）；
+# 放宽到 3.5s：40 个标的约 2.3 分钟，对每小时一轮的节奏毫无压力，
+# 换取接近零的 429 率——漏采一轮的代价比慢一分钟大。
 BUFF_COOKIE = (os.getenv("BUFF_COOKIE") or "").strip()
-BUFF_INTERVAL = float(os.getenv("BUFF_INTERVAL", "1.5"))
+BUFF_INTERVAL = float(os.getenv("BUFF_INTERVAL", "3.5"))
 BUFF_TIMEOUT = float(os.getenv("BUFF_TIMEOUT", "20"))
 
 # 通用采集器（platforms.json 里声明的第三方平台）
