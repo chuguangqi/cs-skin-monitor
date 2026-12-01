@@ -12,7 +12,7 @@ from . import (config, cross_section, dataset, eventcal, ev, indicators, notify,
 from .cross_section import DEFAULT_WEIGHTS, SIGNAL_CN
 from .forecast import labels as labelmod
 from .rules import Signal
-from .sources import buff, generic, steam, uu
+from .sources import buff, c5, generic, steam, uu
 
 
 # ---------------------------------------------------------------- 标的池
@@ -176,6 +176,12 @@ def cmd_fetch(args):
             ok, fail = buff.collect(
                 rows,
                 lambda it, p: on_item(it, {**p, "_src": "buff"}),
+                on_health,
+            )
+        elif name == "c5":
+            ok, fail = c5.collect(
+                rows,
+                lambda it, p: on_item(it, {**p, "_src": "c5"}),
                 on_health,
             )
         elif name == "uu":
