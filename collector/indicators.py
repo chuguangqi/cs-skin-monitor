@@ -77,6 +77,8 @@ def compute(conn, item_id: int, src: str = "steam", asof=None) -> dict | None:
         "last": last,
         "ts": last_ts,
         "chg_24h": chg(24),
+        # 24h 前价格：chg_24h 非 None 时它必然非 None（同一参照点）
+        "base_24h": ref24[1] if ref24 else None,
         "chg_7d": chg(24 * 7),
         "zscore": z,
         "mean_30d": mean,
