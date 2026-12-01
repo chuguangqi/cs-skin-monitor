@@ -368,6 +368,7 @@ def _micro_predict_section(conn, items) -> tuple[str, str]:
                 f"<td data-label='24小时动量'>{_pct1(f['momentum_24h'])}</td>"
                 f"<td data-label='60日位置'>{(_pct1(f['revert_pos_pct'], 0).lstrip('+') if f['revert_pos_pct'] is not None else '—')}</td>"
                 f"<td data-label='在售24小时'>{_pct1(f['supply_chg_24h'], 0)}</td>"
+                f"<td data-label='求购24小时'>{_pct1(f['buy_chg_24h'], 0)}</td>"
                 f"<td data-label='依据'>{pr['confidence']}（{pr['points']} 点）</td></tr>")
 
     dir_note = ('<p class="hint">「拉高」= 小时级价格速率超阈值且挂单被快速吃掉，'
@@ -387,7 +388,7 @@ def _micro_predict_section(conn, items) -> tuple[str, str]:
                        "空白是正常状态——这两类形态在任意时刻都应该是少数。</p>")
 
     pred_note = ('<p class="hint">方向 = 动量（24h ±2%）+ 均值回归（60 日区间位置'
-                 ' &lt;20% / &gt;80%）+ 供给（在售 24h ±10%）三因子等权投票。'
+                 ' &lt;20% / &gt;80%）+ 供给需求（在售 24h ±10%、求购 24h ±15% 合成）三因子等权投票。'
                  '「60 日位置」越低越接近区间底部（回归向上）。「依据」标注有几个因子'
                  '生效、是否同向——因子对冲时方向列为横盘。这是规则型倾向判断，'
                  '<b>不是概率</b>。实证命中率见下方「预测回测」节（#backtest，'
@@ -397,7 +398,8 @@ def _micro_predict_section(conn, items) -> tuple[str, str]:
         pred_html += ("<div class='tbl'><table><thead><tr>"
                       "<th scope='col'>标的</th><th scope='col'>方向</th>"
                       "<th scope='col'>动量</th><th scope='col'>位置</th>"
-                      "<th scope='col'>供给</th><th scope='col'>依据</th>"
+                      "<th scope='col'>在售24h</th><th scope='col'>求购24h</th>"
+                      "<th scope='col'>依据</th>"
                       "</tr></thead><tbody>" + "".join(pred_rows)
                       + "</tbody></table></div>")
     else:
@@ -425,7 +427,8 @@ def _backtest_section(conn, items) -> str:
             p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
             if p:
                 from datetime import datetime as _dt
-                pts.append((_dt.fromisoformat(r["ts"]), float(p)))
+                pts.append((_dt.fromisoformat(r["ts"]), float(p),
+                            r["sell_cnt"], r["buy_cnt"]))
         if len(pts) < backtest.MIN_PRIOR + 1:
             skip += 1
             continue
