@@ -406,6 +406,101 @@ def _micro_predict_section(conn, items) -> tuple[str, str]:
     return micro_html, pred_html
 
 
+def _kline_section(conn, items, *, max_charts: int = 12) -> str:
+    """K 线 · 买入分析节。
+
+    判定表覆盖所有有样本的标的；K 线图只给样本够画出形态的（≥8 根），
+    且最多 max_charts 张——watch 名单排最前，图太多元数据大、加载慢。
+    判定与拉高/囤积、预测三节共用同一份历史（同一 src 口径），
+    pump / predict 的结果直接并入计分，避免同一页上三个模块各说各话。
+    """
+    from . import kline, pump
+    from .forecast import predict
+
+    rows, charts = [], []
+    for it in items:
+        pts = []
+        for r in store.history(conn, it["id"], config.LABEL_SRC, days=60):
+            p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+            if p:
+                pts.append((pump._parse(r["ts"]), float(p),
+                            r["sell_cnt"], r["buy_cnt"]))
+        if not pts:
+            continue
+        name_raw = it["cn_name"] or it["market_hash_name"]
+        name = html.escape(name_raw)
+
+        # 拉高阶段与预测方向并入计分（判定词与分值映射在 kline.buy_verdict）
+        pm = pump.detect_pump(pts)
+        pump_stage = (pm or {}).get("stage") or None
+        pr = predict.predict(pts)
+        pred_dir = (pr or {}).get("direction")
+
+        v = kline.buy_verdict(pts, pump_stage=pump_stage, predict_dir=pred_dir)
+        if v is None:
+            continue
+
+        if v["verdict"] == "样本不足":
+            rows.append(
+                f"<tr><td data-label='标的'>{name}</td>"
+                f"<td data-label='判定'>样本不足</td>"
+                f"<td data-label='说明'>仅 {v['points']} 个采样点，"
+                f"凑不满 5 根 K 线，不给方向</td></tr>")
+            continue
+
+        reasons = "；".join(v["reasons"]) or "无加减分项命中"
+        rows.append(
+            f"<tr><td data-label='标的'>{name}</td>"
+            f"<td data-label='判定'><b>{v['verdict']}</b>"
+            f"（{v['score']:+.0f} 分）</td>"
+            f"<td data-label='K线'>{v['bucket']}</td>"
+            f"<td data-label='趋势'>{v['trend']}</td>"
+            f"<td data-label='窗口位置'>{v['pos_pct']:.0f}%</td>"
+            f"<td data-label='理由'>{html.escape(reasons)}</td></tr>")
+
+        if len(v["candles"]) >= kline.CHART_CANDLES and len(charts) < max_charts:
+            # active_items 返回 sqlite3.Row，没有 .get()；watch 列是后来加的，
+            # 旧库里没有这一列
+            is_watch = bool(it["watch"]) if "watch" in it.keys() else False
+            charts.append((name_raw, is_watch, v))
+
+    note = ('<p class="hint">把在售最低价采样聚合成 K 线（数据短时自动降档：'
+            '日K → 6小时K → 2小时K），再按显式规则计分：位置 ≤20% 加分、'
+            '≥80% 减分、均线方向 ±1、破位 -2、三连阳/阴 ±1、拉高过热 -3、'
+            '预测方向 ±1、波动剧烈 -1。分值 ≥3 判「可买入」，≤-4 判'
+            '「不建议买入」，中间是观望档。涨红跌绿。注意：饰品没有公开成交量，'
+            '这里没有量价确认，判定强度弱于股票 K 线——它是<b>时机参考</b>，'
+            '买不买还要叠加摩擦成本（比价节）和期望值（EV 节）一起看。</p>')
+
+    k_html = ('<h2 id="kline">K 线 · 买入分析</h2>' + note)
+    if rows:
+        k_html += ("<div class='tbl'><table><thead><tr>"
+                   '<th scope="col">标的</th><th scope="col">判定</th>'
+                   '<th scope="col">K线</th><th scope="col">趋势</th>'
+                   '<th scope="col">窗口位置</th><th scope="col">理由</th>'
+                   "</tr></thead><tbody>" + "".join(rows)
+                   + "</tbody></table></div>")
+    else:
+        k_html += ("<p class='muted empty'>还没有标的积累到可判定的采样点。"
+                   "首轮采集后自动更新。</p>")
+
+    # K 线图：watch 名单优先，其次按判定分值从低到高（越该看的越靠前不成立——
+    # 高分和低分都值得看，按绝对分值降序，最能动手的排前面）
+    charts.sort(key=lambda x: (-abs(x[2]["score"]),
+                               x[0]))
+    for name_raw, is_watch, v in charts:
+        tag = ' <span class="n">（watch）</span>' if is_watch else ""
+        svg = kline.candle_svg(v["candles"], title=name_raw)
+        span_note = (f"区间 ¥{v['lo']:.2f} – ¥{v['hi']:.2f}｜"
+                     f"{v['points']} 个采样点")
+        k_html += (
+            f"<h3 style='font-size:13px;margin:14px 0 6px'>{html.escape(name_raw)}"
+            f"{tag} <span class='n'>{span_note}</span></h3>"
+            f"<div class='tbl'>{svg}</div>")
+
+    return k_html
+
+
 def _rental_section(rows, horizon: int = 14, limit: int = 40) -> str:
     """租赁底仓：年化口径常驻（它不依赖数据），池内有价时逐标的出租账。
 
@@ -641,6 +736,9 @@ def build(conn) -> str:
     # 拉高/囤积监测与涨跌预测（两节共用一次取数循环）
     micro_html, predict_html = _micro_predict_section(conn, items)
 
+    # K 线 · 买入分析（判定表 + K 线图，口径与上面两节同源）
+    kline_html = _kline_section(conn, items)
+
     # 配置了预算才出这一节。默认 0 表示「不筛」，不是「预算为零」——
     # 否则每个没填预算的部署都会看到一句「买不起任何一件」。
     budget = config.BUDGET_CNY
@@ -672,6 +770,7 @@ def build(conn) -> str:
     # 微观监测与预测两节常驻（口径说明不依赖数据）
     jumps.append(("#micro", "拉高囤积"))
     jumps.append(("#predict", "预测"))
+    jumps.append(("#kline", "买入分析"))
     # 事件清单是人工维护的事实，常驻
     jumps.append(("#calendar", "事件"))
     if 'id="budget"' in budget_html:
@@ -893,6 +992,8 @@ def build(conn) -> str:
   {micro_html}
 
   {predict_html}
+
+  {kline_html}
 
   <h2 id="prices">全池价格 <span class="n">（{len(items)} 个标的）</span></h2>
   <div class="tw"><table>
