@@ -36,7 +36,19 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
             {"chg_24h": round(st["chg_24h"], 2), "price": st["last"]},
         ))
 
-    # 2) 扫货：7 天涨 + 在售量骤降（价格先行、供给收缩）
+    # 2) 大涨提醒：24h 涨幅超关注线（用户点名需求：科林斯遗产等涨 20% 提醒，
+    #    全池生效）。与急跌对称；拉高监测（micro_signals）看小时级速率，
+    #    这条看 24h 累计——慢涨 20% 不触发速率阈值时由这条兜底。
+    if st["chg_24h"] is not None and st["chg_24h"] >= config.BIGMOVE_PCT:
+        out.append(Signal(
+            "big_move_up", "strong",
+            f"{name} 24 小时涨 {st['chg_24h']:.1f}%（¥{st['base_24h']:.2f}"
+            f" → ¥{st['last']:.2f}），超过 {config.BIGMOVE_PCT:.0f}% 关注线",
+            {"chg_24h": round(st["chg_24h"], 2), "price": st["last"],
+             "base_24h": st["base_24h"]},
+        ))
+
+    # 3) 扫货：7 天涨 + 在售量骤降（价格先行、供给收缩）
     if (st["chg_7d"] is not None and st["cnt_chg_24h"] is not None
             and st["chg_7d"] >= config.TH_P7D_UP
             and st["cnt_chg_24h"] <= -config.TH_SELL_CNT_DROP):
@@ -46,7 +58,7 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
             {"chg_7d": round(st["chg_7d"], 2), "cnt_chg": round(st["cnt_chg_24h"], 1)},
         ))
 
-    # 3) 偏离均值：z-score 超阈值，提示回归风险
+    # 4) 偏离均值：z-score 超阈值，提示回归风险
     if abs(st["zscore"]) >= config.TH_ZSCORE:
         direction = "高于" if st["zscore"] > 0 else "低于"
         out.append(Signal(
@@ -56,7 +68,7 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
             {"zscore": round(st["zscore"], 2)},
         ))
 
-    # 4) 持仓止损
+    # 5) 持仓止损
     if pos and pos["buy_price"] and st["last"] <= pos["buy_price"] * (1 + config.TH_POS_STOP / 100):
         pnl = (st["last"] / pos["buy_price"] - 1) * 100
         out.append(Signal(
@@ -65,7 +77,7 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
             {"pnl": round(pnl, 2), "cost": pos["buy_price"]},
         ))
 
-    # 5) 可售提醒：7 天冷却快到期
+    # 6) 可售提醒：7 天冷却快到期
     if pos and pos["trade_lock_until"]:
         try:
             left = (datetime.fromisoformat(pos["trade_lock_until"]) -
