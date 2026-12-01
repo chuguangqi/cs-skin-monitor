@@ -316,6 +316,96 @@ def _budget_section(res, plan, budget: float, limit: int = 10) -> str:
   回本要涨，≥1 才谈得上「等得到」。<br>{html.escape(note)}</p>"""
 
 
+def _micro_predict_section(conn, items) -> tuple[str, str]:
+    """拉高/囤积监测节 + 涨跌预测节。两节共用一次取数循环。
+
+    返回 (micro_html, predict_html)。数据不足的标的在预测节里明确
+    标注「样本 N 点」，不假装给出方向；两节的口径说明都常驻。
+    """
+    from . import pump
+    from .forecast import predict
+
+    def _pct1(x, dec=1):
+        return f"{x:+.{dec}f}%" if x is not None else "—"
+
+    micro_rows, pred_rows = [], []
+    for it in items:
+        pts = []
+        for r in store.history(conn, it["id"], config.LABEL_SRC, days=60):
+            p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+            if p:
+                pts.append((pump._parse(r["ts"]), float(p),
+                            r["sell_cnt"], r["buy_cnt"]))
+        if not pts:
+            continue
+        name = html.escape(it["cn_name"] or it["market_hash_name"])
+
+        pm = pump.detect_pump(pts)
+        if pm and pm["stage"]:
+            micro_rows.append(
+                f"<tr><td data-label='标的'>{name}</td>"
+                f"<td data-label='阶段'>{pm['stage']}</td>"
+                f"<td data-label='3小时速率'>{_pct1(pm['velocity_3h'])}/h</td>"
+                f"<td data-label='6小时累计'>{_pct1(pm['chg_6h'])}</td>"
+                f"<td data-label='在售6小时'>{_pct1(pm['sell_chg_6h'], 0)}</td></tr>")
+
+        hd = pump.detect_hoard(pts)
+        if hd and hd["stage"]:
+            micro_rows.append(
+                f"<tr><td data-label='标的'>{name}</td>"
+                f"<td data-label='阶段'>{hd['stage']}</td>"
+                f"<td data-label='价格24小时'>{_pct1(hd['price_chg_24h'])}</td>"
+                f"<td data-label='在售24小时'>{_pct1(hd['sell_chg_24h'], 0)}</td>"
+                f"<td data-label='求购24小时'>{_pct1(hd['buy_chg_24h'], 0)}</td></tr>")
+
+        pr = predict.predict(pts)
+        if pr:
+            dmap = {"up": "看涨", "down": "看跌", "flat": "横盘"}
+            f = pr["factors"]
+            pred_rows.append(
+                f"<tr><td data-label='标的'>{name}</td>"
+                f"<td data-label='方向'><b>{dmap[pr['direction']]}</b></td>"
+                f"<td data-label='24小时动量'>{_pct1(f['momentum_24h'])}</td>"
+                f"<td data-label='60日位置'>{(_pct1(f['revert_pos_pct'], 0).lstrip('+') if f['revert_pos_pct'] is not None else '—')}</td>"
+                f"<td data-label='在售24小时'>{_pct1(f['supply_chg_24h'], 0)}</td>"
+                f"<td data-label='依据'>{pr['confidence']}（{pr['points']} 点）</td></tr>")
+
+    dir_note = ('<p class="hint">「拉高」= 小时级价格速率超阈值且挂单被快速吃掉，'
+                '分初起 / 加速 / 过热三段，过热段叠加量能证据；「囤积」= 价格不跌的'
+                '前提下在售量持续收缩、求购上升——价格明确下跌时直接判为出货，'
+                '不判囤积。阈值可在环境变量里调（PUMP_* / HOARD_*）。'
+                '倾向推断基于小时级采样，不是事实认定。</p>')
+    micro_html = '<h2 id="micro">拉高 / 囤积监测</h2>' + dir_note
+    if micro_rows:
+        micro_html += ("<div class='tbl'><table><thead><tr>"
+                       "<th scope='col'>标的</th><th scope='col'>阶段</th>"
+                       "<th scope='col'>价格</th><th scope='col'>在售</th>"
+                       "<th scope='col'>求购</th></tr></thead><tbody>"
+                       + "".join(micro_rows) + "</tbody></table></div>")
+    else:
+        micro_html += ("<p class='muted empty'>当前池内没有标的呈现拉高或囤积特征。"
+                       "空白是正常状态——这两类形态在任意时刻都应该是少数。</p>")
+
+    pred_note = ('<p class="hint">方向 = 动量（24h ±2%）+ 均值回归（60 日区间位置'
+                 ' &lt;20% / &gt;80%）+ 供给（在售 24h ±10%）三因子等权投票。'
+                 '「60 日位置」越低越接近区间底部（回归向上）。「依据」标注有几个因子'
+                 '生效、是否同向——因子对冲时方向列为横盘。这是规则型倾向判断，'
+                 '<b>不是概率</b>；统计预测（按历史分桶胜率）要等采集满 6 个锚点'
+                 '（约 84 天）样本才开始有意义，届时本节会并入统计结果。</p>')
+    pred_html = '<h2 id="predict">涨跌预测（未来 7 天倾向）</h2>' + pred_note
+    if pred_rows:
+        pred_html += ("<div class='tbl'><table><thead><tr>"
+                      "<th scope='col'>标的</th><th scope='col'>方向</th>"
+                      "<th scope='col'>动量</th><th scope='col'>位置</th>"
+                      "<th scope='col'>供给</th><th scope='col'>依据</th>"
+                      "</tr></thead><tbody>" + "".join(pred_rows)
+                      + "</tbody></table></div>")
+    else:
+        pred_html += ("<p class='muted empty'>还没有标的积累到 ≥3 个采样点。"
+                      "首轮采集后每小时自动更新。</p>")
+    return micro_html, pred_html
+
+
 def _rental_section(rows, horizon: int = 14, limit: int = 40) -> str:
     """租赁底仓：年化口径常驻（它不依赖数据），池内有价时逐标的出租账。
 
@@ -548,6 +638,9 @@ def build(conn) -> str:
     rental_html = _rental_section(
         smallcap.annotate(list(rk.get("rows") or [])), horizon=config.HORIZON_DAYS)
 
+    # 拉高/囤积监测与涨跌预测（两节共用一次取数循环）
+    micro_html, predict_html = _micro_predict_section(conn, items)
+
     # 配置了预算才出这一节。默认 0 表示「不筛」，不是「预算为零」——
     # 否则每个没填预算的部署都会看到一句「买不起任何一件」。
     budget = config.BUDGET_CNY
@@ -576,6 +669,9 @@ def build(conn) -> str:
         jumps.append(("#ev", "期望值"))
     # 租赁节常驻（年化口径不依赖数据），锚点永远有效
     jumps.append(("#rental", "租赁"))
+    # 微观监测与预测两节常驻（口径说明不依赖数据）
+    jumps.append(("#micro", "拉高囤积"))
+    jumps.append(("#predict", "预测"))
     # 事件清单是人工维护的事实，常驻
     jumps.append(("#calendar", "事件"))
     if 'id="budget"' in budget_html:
@@ -793,6 +889,10 @@ def build(conn) -> str:
   {ev_html}
 
   {rental_html}
+
+  {micro_html}
+
+  {predict_html}
 
   <h2 id="prices">全池价格 <span class="n">（{len(items)} 个标的）</span></h2>
   <div class="tw"><table>

@@ -96,6 +96,15 @@ def fault_signals(health, db_mb=None, db_warn_mb=None):
 
 def cmd_fetch(args):
     items = load_watchlist()
+    if args.only:
+        keys = [k.strip() for k in args.only.split(",") if k.strip()]
+        items = [it for it in items
+                 if any(k in (it.get("market_hash_name") or "")
+                        or k in (it.get("cn_name") or "") for k in keys)]
+        if not items:
+            print(f"[fetch] --only {args.only!r} 没有匹配到任何标的，退出")
+            return 2
+        print(f"[fetch] --only 过滤后剩 {len(items)} 个标的")
     store.init_db()
 
     with store.connect() as conn:
@@ -1033,6 +1042,8 @@ def cmd_maintain(args):
 def main(argv=None):
     p = argparse.ArgumentParser(description="CS 饰品价格监控（自用）")
     p.add_argument("--fetch", action="store_true", help="真实采集后分析")
+    p.add_argument("--only", default=None, metavar="名称1,名称2",
+                   help="--fetch 用：只采名称含这些子串的标的（watch 高频采集用）")
     p.add_argument("--selftest", action="store_true", help="离线合成数据跑通全链路")
     p.add_argument("--report-only", action="store_true", help="只重新生成看板")
     p.add_argument("--dataset", action="store_true",

@@ -1,0 +1,96 @@
+name: watch
+
+# 高频盯盘：只采 watch 名单里的标的（watchlist.json 中 watch=true 的条目），
+# 每 30 分钟一轮，跑完整的规则链（含拉高/囤积检测）并推送。
+#
+# 为什么单独开一个 workflow 而不是把 collect 加密到 30 分钟：
+# - 全池 40 个标的 30 分钟一轮 = BUFF 请求量翻倍，429 率会上去；
+# - 高频盯盘的真实需求是「盯我关注的那几件」，单标的请求量极小
+#   （一轮 10 秒内跑完），BUFF 限流毫无压力；
+# - collect 保持每小时全池采样，历史数据的口径不变。
+#
+# watch 名单怎么维护：watchlist.json 里给标的加 "watch": true，
+# push 后下一轮自动生效。名单为空时安静跳过（和 collect 的就绪检查同理）。
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:        # 手动触发
+
+permissions:
+  contents: write
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: watch 名单检查
+        id: ready
+        run: |
+          n=$(python -c "import json; wl=json.load(open('watchlist.json',encoding='utf-8')); items=wl if isinstance(wl,list) else wl.get('items',[]); print(sum(1 for i in items if i.get('watch') and i.get('buff_goods_id')))")
+          echo "watch 名单: ${n} 个标的"
+          if [ "$n" -eq 0 ]; then
+            echo "::notice::watch 名单为空。给 watchlist.json 的标的加 \"watch\": true 即可开始高频盯盘。"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 高频采集 + 规则 + 推送
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          TZ: Asia/Shanghai
+          PYTHONUNBUFFERED: "1"
+          BUFF_COOKIE: ${{ secrets.BUFF_COOKIE }}
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+          PAGE_URL: ${{ vars.PAGE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          ALERT_DIGEST_HOUR: "9"
+          QUIET_FROM: "23"
+          QUIET_TO: "8"
+          STEAM_LIMIT: "0"
+          HORIZON_DAYS: "14"
+          LABEL_SRC: "buff"
+          DRY_RUN: "0"
+        run: |
+          NAMES=$(python -c "import json; wl=json.load(open('watchlist.json',encoding='utf-8')); items=wl if isinstance(wl,list) else wl.get('items',[]); print(','.join((i.get('cn_name') or i.get('market_hash_name') or '') for i in items if i.get('watch')))")
+          python -m collector.run --fetch --only "$NAMES"
+
+      - name: 回写数据
+        if: steps.ready.outputs.ready == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data docs || true
+          if git diff --cached --quiet; then
+            echo "无变化，跳过提交"
+          else
+            git commit -m "chore(watch): $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+            git push
+          fi

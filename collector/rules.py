@@ -85,7 +85,8 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
 def apply(conn, item, st, pos=None) -> list[Signal]:
     """跑规则 + 冷却去重 + 落库，返回本次真正要推送的信号。"""
     fresh = []
-    signals = evaluate(conn, item, st, pos) + cross_signals(conn, item)
+    signals = (evaluate(conn, item, st, pos) + micro_signals(conn, item)
+               + cross_signals(conn, item))
     for sig in signals:
         sig.item_id = item["id"]
         last_ts = store.last_signal_ts(conn, item["id"], sig.rule)
@@ -96,6 +97,75 @@ def apply(conn, item, st, pos=None) -> list[Signal]:
         store.save_signal(conn, item["id"], sig.rule, sig.level, sig.message, sig.payload)
         fresh.append(sig)
     return fresh
+
+
+# ---------------------------------------------------------------- 微观结构
+def micro_signals(conn, item) -> list[Signal]:
+    """拉高与囤积倾向：小时级信号，与 24h~7d 级的 evaluate 互补。
+
+    数据来自 price_snapshots 的小时级采样（每小时一轮），窗口 3~48h。
+    数据不足时 pump/hoard 返回 None，这里就不产信号——缺数据
+    不是异常，不报警也不落任何占位记录。
+    """
+    from . import pump
+
+    pts = []
+    for r in store.history(conn, item["id"], config.LABEL_SRC, days=3):
+        p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+        if p:
+            pts.append((pump._parse(r["ts"]), float(p), r["sell_cnt"], r["buy_cnt"]))
+    if len(pts) < 3:
+        return []
+
+    name = item["cn_name"] or item["market_hash_name"]
+    out: list[Signal] = []
+
+    pm = pump.detect_pump(pts)
+    if pm and pm["stage"] == "过热":
+        out.append(Signal(
+            "pump_overheat", "strong",
+            f"{name} 疑似拉高过热：3 小时速 {pm['velocity_3h']:.1f}%/h、"
+            f"6 小时累计 {pm['chg_6h']:.1f}%，在售量同期降 "
+            f"{abs(pm['sell_chg_6h']):.0f}%（挂单被快速吃掉）。"
+            f"过热段追高风险大，等回调或放弃",
+            {"stage": pm["stage"], "velocity_3h": round(pm["velocity_3h"], 2),
+             "chg_6h": round(pm["chg_6h"], 2), "price": pm["last"]},
+        ))
+    elif pm and pm["stage"] == "加速":
+        out.append(Signal(
+            "pump_accel", "watch",
+            f"{name} 价格加速上行：3 小时速 {pm['velocity_3h']:.1f}%/h"
+            f"（现价 ¥{pm['last']:.2f}）。加速段观望，确认有量能配合再动",
+            {"stage": pm["stage"], "velocity_3h": round(pm["velocity_3h"], 2)},
+        ))
+    elif pm and pm["stage"] == "初起":
+        out.append(Signal(
+            "pump_early", "notice",
+            f"{name} 出现上行初起信号：3 小时速 {pm['velocity_3h']:.1f}%/h"
+            f"（现价 ¥{pm['last']:.2f}）",
+            {"stage": pm["stage"], "velocity_3h": round(pm["velocity_3h"], 2)},
+        ))
+
+    hd = pump.detect_hoard(pts)
+    if hd and hd["stage"] == "囤积特征明显":
+        out.append(Signal(
+            "hoard_strong", "strong",
+            f"{name} 囤积特征明显：24h 在售降 {abs(hd['sell_chg_24h']):.0f}%"
+            + (f"、求购升 {hd['buy_chg_24h']:.0f}%" if hd["buy_rise"] else "")
+            + f"，价格稳在 ¥{hd['last']:.2f}（未跌破地板）。"
+            f"有人疑似持续收筹，注意这是倾向推断不是事实认定",
+            {"stage": hd["stage"], "sell_chg_24h": round(hd["sell_chg_24h"], 1),
+             "buy_chg_24h": round(hd["buy_chg_24h"], 1) if hd["buy_chg_24h"] is not None else None},
+        ))
+    elif hd and hd["stage"] == "疑似囤积":
+        out.append(Signal(
+            "hoard_suspect", "watch",
+            f"{name} 疑似囤积：24h 在售降 {abs(hd['sell_chg_24h']):.0f}%，"
+            f"价格稳（¥{hd['last']:.2f}）。观察是否延续",
+            {"stage": hd["stage"], "sell_chg_24h": round(hd["sell_chg_24h"], 1)},
+        ))
+
+    return out
 
 
 # ---------------------------------------------------------------- 跨平台

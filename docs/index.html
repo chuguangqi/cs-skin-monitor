@@ -165,9 +165,9 @@
 </style></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
-    <div class="stamp">页面 2026-12-01 13:30 · 数据 刚刚</div>
+    <div class="stamp">页面 2026-12-01 14:14 · 数据 45 分钟前</div>
   </div>
-  <nav class="jump"><a href="#sig-strong">强信号</a><a href="#rank">最便宜</a><a href="#ev">期望值</a><a href="#rental">租赁</a><a href="#calendar">事件</a><a href="#prices">全池价格</a><a href="#arb">比价</a><a href="#sig-all">全部信号</a></nav>
+  <nav class="jump"><a href="#sig-strong">强信号</a><a href="#rank">最便宜</a><a href="#ev">期望值</a><a href="#rental">租赁</a><a href="#micro">拉高囤积</a><a href="#predict">预测</a><a href="#calendar">事件</a><a href="#prices">全池价格</a><a href="#arb">比价</a><a href="#sig-all">全部信号</a></nav>
   
   <div class="lead">
     <div class="box">
@@ -182,7 +182,7 @@
     </div>
     <div class="box">
       <div class="k">数据时效</div>
-      <div class="v ">刚刚</div>
+      <div class="v ">45 分钟前</div>
       <div class="s">阈值 3 小时</div>
     </div>
   </div>
@@ -590,6 +590,10 @@
           <td data-label="判定"><span class="muted">波动未知</span></td>
         </tr></tbody>
   </table></div>
+
+  <h2 id="micro">拉高 / 囤积监测</h2><p class="hint">「拉高」= 小时级价格速率超阈值且挂单被快速吃掉，分初起 / 加速 / 过热三段，过热段叠加量能证据；「囤积」= 价格不跌的前提下在售量持续收缩、求购上升——价格明确下跌时直接判为出货，不判囤积。阈值可在环境变量里调（PUMP_* / HOARD_*）。倾向推断基于小时级采样，不是事实认定。</p><p class='muted empty'>当前池内没有标的呈现拉高或囤积特征。空白是正常状态——这两类形态在任意时刻都应该是少数。</p>
+
+  <h2 id="predict">涨跌预测（未来 7 天倾向）</h2><p class="hint">方向 = 动量（24h ±2%）+ 均值回归（60 日区间位置 &lt;20% / &gt;80%）+ 供给（在售 24h ±10%）三因子等权投票。「60 日位置」越低越接近区间底部（回归向上）。「依据」标注有几个因子生效、是否同向——因子对冲时方向列为横盘。这是规则型倾向判断，<b>不是概率</b>；统计预测（按历史分桶胜率）要等采集满 6 个锚点（约 84 天）样本才开始有意义，届时本节会并入统计结果。</p><p class='muted empty'>还没有标的积累到 ≥3 个采样点。首轮采集后每小时自动更新。</p>
 
   <h2 id="prices">全池价格 <span class="n">（41 个标的）</span></h2>
   <div class="tw"><table>
