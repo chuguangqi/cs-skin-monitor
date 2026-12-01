@@ -98,6 +98,8 @@ jobs:
           # Actions 数据中心出口 IP 被 Steam 风控整段拒绝的现状没变，回 0。
           # Steam 价格改由本地家宽 IP 跑 --fetch --sources steam 补采后推库。
           STEAM_LIMIT: "0"
+          # C5 采集凭据已就位（secret C5_KEY）；套餐生效后把 --sources 加上 c5 即启用
+          C5_APP_KEY: ${{ secrets.C5_KEY }}
           HORIZON_DAYS: "14"
           LABEL_SRC: "buff"
           DRY_RUN: "0"
