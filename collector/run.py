@@ -301,7 +301,8 @@ def cmd_selftest(args):
     # 给前 5 个标的注入典型行情，用来验证规则确实会触发
     # 0: 24h 急跌 12%   1: 7d 涨 25% 且在售量腰斩   2: 单点暴涨（偏离均值）
     # 3: BUFF 便宜 25%（扣费后仍有价差）  4: BUFF 便宜 38%（同时构成挂刀机会）
-    # 5: 24h 大涨 25%（big_move_up 关注线）
+    # 5: 24h 大涨 25%（big_move_up 关注线）   6: 24h 大跌 25%（big_move_down）
+    # 7: 在售量 24h 骤降 40%（supply_shrink 监测）
     scen = {
         0: {"drop_24h": -0.12},
         1: {"rise_7d": 0.25, "cnt_drop": 0.55},
@@ -309,6 +310,8 @@ def cmd_selftest(args):
         3: {"buff_ratio": 0.75},
         4: {"buff_ratio": 0.62},
         5: {"rise_24h": 0.25},
+        6: {"drop_big": -0.25},
+        7: {"supply_shock": -0.40},
     }
 
     with store.connect() as conn:
@@ -347,8 +350,12 @@ def cmd_selftest(args):
                     p *= 1 + sc["drop_24h"] * (12 - i) / 12
                 if "rise_24h" in sc and i <= 12:         # 最近 24h 大涨（≥20% 关注线）
                     p *= 1 + sc["rise_24h"] * (12 - i) / 12
+                if "drop_big" in sc and i <= 12:           # 最近 24h 大跌（≥20% 关注线）
+                    p *= 1 + sc["drop_big"] * (12 - i) / 12
                 if "spike" in sc and i == 1:             # 最后一个点暴涨
                     p *= 1 + sc["spike"]
+                if "supply_shock" in sc and i <= 12:       # 最近 24h 在售量骤降
+                    c = max(1, int(c * (1 + sc["supply_shock"] * (12 - i) / 12)))
 
                 store.save_snapshot(conn, it["id"], "steam", sell_min=round(p, 2),
                                     sell_cnt=c, volume=rnd.randint(0, 500), ts=ts)
@@ -428,7 +435,7 @@ def cmd_selftest(args):
     mobile_bad = [k for k, v in mobile.items() if not v]
 
     expect = {"drop_24h", "squeeze", "zscore", "position_stop", "lock_expiring",
-              "arb_spread", "big_move_up"}
+              "arb_spread", "big_move_up", "big_move_down", "supply_shrink"}
     missing = expect - fired
     print(f"[assert] 信号 {sig_n} 条，命中规则: {sorted(fired)}")
     print(f"[assert] 看板生成: {'OK' if has_html else 'FAIL'}")
