@@ -390,8 +390,8 @@ def _micro_predict_section(conn, items) -> tuple[str, str]:
                  ' &lt;20% / &gt;80%）+ 供给（在售 24h ±10%）三因子等权投票。'
                  '「60 日位置」越低越接近区间底部（回归向上）。「依据」标注有几个因子'
                  '生效、是否同向——因子对冲时方向列为横盘。这是规则型倾向判断，'
-                 '<b>不是概率</b>；统计预测（按历史分桶胜率）要等采集满 6 个锚点'
-                 '（约 84 天）样本才开始有意义，届时本节会并入统计结果。</p>')
+                 '<b>不是概率</b>。实证命中率见下方「预测回测」节（#backtest，'
+                 'walk-forward 回测，不含手续费）。</p>')
     pred_html = '<h2 id="predict">涨跌预测（未来 7 天倾向）</h2>' + pred_note
     if pred_rows:
         pred_html += ("<div class='tbl'><table><thead><tr>"
@@ -404,6 +404,77 @@ def _micro_predict_section(conn, items) -> tuple[str, str]:
         pred_html += ("<p class='muted empty'>还没有标的积累到 ≥3 个采样点。"
                       "首轮采集后每小时自动更新。</p>")
     return micro_html, pred_html
+
+
+def _backtest_section(conn, items) -> str:
+    """预测实证回测节（#backtest）：每个时点只用当时可见的数据出预测，
+    再对比之后 7 天的真实涨跌——给「涨跌预测」一个可验证的体检分。
+
+    与 #predict 共用同一套 predict 因子口径；历史回补段没有挂单量，
+    供给因子如实不生效（记进「活跃因子」均值，不假装三因子全开）。
+    """
+    from . import backtest
+
+    def _pct1(x, dec=1):
+        return f"{x:+.{dec}f}%" if x is not None else "—"
+
+    stats, rows, skip = [], [], 0
+    for it in items:
+        pts = []
+        for r in store.history(conn, it["id"], config.LABEL_SRC, days=400):
+            p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+            if p:
+                from datetime import datetime as _dt
+                pts.append((_dt.fromisoformat(r["ts"]), float(p)))
+        if len(pts) < backtest.MIN_PRIOR + 1:
+            skip += 1
+            continue
+        st = backtest.evaluate(pts)
+        if st["n"] == 0:
+            skip += 1
+            continue
+        stats.append(st)
+        name = html.escape(it["cn_name"] or it["market_hash_name"])
+        rows.append(
+            f"<tr><td data-label='标的'>{name}</td>"
+            f"<td data-label='预测数'>{st['n']}</td>"
+            f"<td data-label='看涨命中'>{st['hit_up']}/{st['n_up']}"
+            f"（{st['hit_up_pct'] if st['hit_up_pct'] is not None else '—'}）</td>"
+            f"<td data-label='看跌命中'>{st['hit_down']}/{st['n_down']}"
+            f"（{st['hit_down_pct'] if st['hit_down_pct'] is not None else '—'}）</td>"
+            f"<td data-label='横盘占'>{st['flat_pct']}%</td>"
+            f"<td data-label='平均收益'>{_pct1(st['avg_ret_pct'])}</td>"
+            f"<td data-label='活跃因子'>{st['avg_active_factors']:.1f}/3</td></tr>")
+
+    agg = backtest.aggregate(stats) if stats else {"n": 0}
+    note = ('<p class="hint">回测方法（walk-forward）：把每个历史时点当作「当下」，'
+            '只用当时可见的数据按 #predict 的同一套三因子出方向，再看之后 7 天的'
+            '真实涨跌。命中 = 方向与实际一致。<b>这是模块可信度的体检指标，'
+            '不是交易收益承诺</b>（不含手续费与滑点）。两条如实说明：① 历史回补'
+            '日线粒度约 6 天/点，「24h 动量」在稀疏段是近似；② 回补段没有挂单量，'
+            '供给因子不生效，活跃因子均值会低于 3。</p>')
+    out = '<h2 id="backtest">预测回测（实证命中率）</h2>' + note
+    if rows:
+        out += ("<div class='tbl'><table><thead><tr>"
+                "<th scope='col'>标的</th><th scope='col'>预测数</th>"
+                "<th scope='col'>看涨命中</th><th scope='col'>看跌命中</th>"
+                "<th scope='col'>横盘占</th><th scope='col'>平均收益</th>"
+                "<th scope='col'>活跃因子</th></tr></thead><tbody>"
+                + "".join(rows)
+                + f"<tr><td data-label='标的'><b>池级总体</b></td>"
+                f"<td data-label='预测数'>{agg['n']}</td>"
+                f"<td data-label='看涨命中'>{agg['hit_up']}/{agg['n_up']}"
+                f"（{agg['hit_up_pct'] if agg['hit_up_pct'] is not None else '—'}）</td>"
+                f"<td data-label='看跌命中'>{agg['hit_down']}/{agg['n_down']}"
+                f"（{agg['hit_down_pct'] if agg['hit_down_pct'] is not None else '—'}）</td>"
+                f"<td data-label='横盘占'>{agg['flat_pct']}%</td>"
+                f"<td data-label='平均收益'>{_pct1(agg['avg_ret_pct'])}</td>"
+                f"<td data-label='活跃因子'>{agg['avg_active_factors']:.1f}/3</td></tr>"
+                + "</tbody></table></div>")
+    else:
+        out += ("<p class='muted empty'>还没有标的积累到可回测的历史"
+                "（需要 10 个以上采样点 + 60 天窗口）。回补历史日线后自动出数。</p>")
+    return out
 
 
 def _kline_section(conn, items, *, max_charts: int = 12) -> str:
@@ -739,6 +810,9 @@ def build(conn) -> str:
     # K 线 · 买入分析（判定表 + K 线图，口径与上面两节同源）
     kline_html = _kline_section(conn, items)
 
+    # 预测实证回测（walk-forward 命中率体检，与 #predict 同因子口径）
+    backtest_html = _backtest_section(conn, items)
+
     # 配置了预算才出这一节。默认 0 表示「不筛」，不是「预算为零」——
     # 否则每个没填预算的部署都会看到一句「买不起任何一件」。
     budget = config.BUDGET_CNY
@@ -770,6 +844,7 @@ def build(conn) -> str:
     # 微观监测与预测两节常驻（口径说明不依赖数据）
     jumps.append(("#micro", "拉高囤积"))
     jumps.append(("#predict", "预测"))
+    jumps.append(("#backtest", "预测回测"))
     jumps.append(("#kline", "买入分析"))
     # 事件清单是人工维护的事实，常驻
     jumps.append(("#calendar", "事件"))
@@ -992,6 +1067,8 @@ def build(conn) -> str:
   {micro_html}
 
   {predict_html}
+
+  {backtest_html}
 
   {kline_html}
 
