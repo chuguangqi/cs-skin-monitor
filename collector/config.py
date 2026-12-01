@@ -145,8 +145,10 @@ TH_ZSCORE = float(os.getenv("TH_ZSCORE", "2.5"))
 TH_POS_STOP = float(os.getenv("TH_POS_STOP", "-10"))
 TH_BREADTH = float(os.getenv("TH_BREADTH", "70"))
 COOLDOWN_HOURS = float(os.getenv("COOLDOWN_HOURS", "6"))
-# 关注的饰品 24h 涨幅超这条线就推（用户点名「涨 20% 提醒我」，全池生效）
+# 关注的饰品 24h 涨幅/跌幅超这条线就推（用户点名「涨 20% 提醒我」，全池生效）
 BIGMOVE_PCT = float(os.getenv("BIGMOVE_PCT", "20"))
+# 在售数量异动阈值：24h 在售量变化 ≥|30%| 触发监测信号（supply_shock）
+TH_SUPPLY_SHOCK = float(os.getenv("TH_SUPPLY_SHOCK", "30"))
 MIN_VOLUME_CNY = float(os.getenv("MIN_VOLUME_CNY", "0"))  # 0 = 不按成交额过滤
 
 # 跨平台价差（全部扣完手续费后判断）
