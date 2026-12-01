@@ -1008,6 +1008,14 @@ python -m collector.run --maintain --prune-days 400 --apply  # 真删 + VACUUM
    它是时机参考；买不买还要叠加摩擦成本（#arb）和期望值（#ev）一起看。
    判定与 #micro / #predict 共用同一份历史与同一 src 口径，三个模块不会各说各话。
 
+3. **历史日线回补**：`python -m collector.run --backfill-history [--history-days 365]`
+   一次性拉 BUFF 价格历史（`price_history/buff/v2` 端点，需有效 Cookie，
+   游客态返回 Login Required）。写入同一快照表（src=buff、真实历史时间戳），
+   INSERT OR REPLACE 幂等，重复跑不产生脏数据。回补后 K 线判定与
+   60 日位置分位立刻可用，不用等真实采样攒几天。首次回补实测：
+   41 标的 ×2481 点、跨度 2025-12~2026-12、ok=41 fail=0。
+   Cookie 过期只影响这一条命令，不影响每小时的真实采集。
+
 ---
 
 ## 十五、免责
