@@ -421,6 +421,7 @@ def _backtest_section(conn, items) -> str:
         return f"{x:+.{dec}f}%" if x is not None else "—"
 
     stats, rows, skip = [], [], 0
+    vstats = []          # K 线判定回测（与方向预测共用同一点集合）
     for it in items:
         pts = []
         for r in store.history(conn, it["id"], config.LABEL_SRC, days=400):
@@ -437,6 +438,9 @@ def _backtest_section(conn, items) -> str:
             skip += 1
             continue
         stats.append(st)
+        vst = backtest.evaluate_verdict(pts)
+        if vst["n"]:
+            vstats.append(vst)
         name = html.escape(it["cn_name"] or it["market_hash_name"])
         rows.append(
             f"<tr><td data-label='标的'>{name}</td>"
@@ -449,6 +453,21 @@ def _backtest_section(conn, items) -> str:
             f"<td data-label='平均收益'>{_pct1(st['avg_ret_pct'])}</td>"
             f"<td data-label='活跃因子'>{st['avg_active_factors']:.1f}/3</td></tr>")
 
+    # K 线判定池级聚合：按判定词合并 n/命中/收益（n 加权）
+    vagg = {"n": 0, "by_verdict": {}}
+    for st in vstats:
+        vagg["n"] += st["n"]
+        for word, b in st["by_verdict"].items():
+            a = vagg["by_verdict"].setdefault(word, {"n": 0, "hit": 0, "rets": []})
+            a["n"] += b["n"]
+            a["hit"] += b["hit"]
+            if b["avg_ret"] is not None:
+                a["rets"].append((b["avg_ret"], b["n"]))
+    for word, a in vagg["by_verdict"].items():
+        if a["rets"]:
+            a["avg_ret"] = round(sum(r * n for r, n in a["rets"]) / a["n"], 2)
+        a["hit_pct"] = round(a["hit"] / a["n"] * 100) if backtest.lean_active(word) else None
+
     agg = backtest.aggregate(stats) if stats else {"n": 0}
     note = ('<p class="hint">回测方法（walk-forward）：把每个历史时点当作「当下」，'
             '只用当时可见的数据按 #predict 的同一套三因子出方向，再看之后 7 天的'
@@ -458,7 +477,23 @@ def _backtest_section(conn, items) -> str:
             '在回测段结构性无法生效——回测要求 60 天窗口，评估时点全落在挂单量'
             '开采（2026-12-01）之前，时间覆盖不重叠；实时预测侧 2026-12-02 13:28'
             '（北京时间）起首次算出供给因子。</p>')
-    out = '<h2 id="backtest">预测回测（实证命中率）</h2>' + note
+    # K 线判定回测表：判定词 × 命中 × 平均收益（先算 HTML，再拼进 out）
+    vtable = ""
+    if vagg["n"]:
+        vrows = "".join(
+            f"<tr><td data-label='判定词'>{html.escape(w)}</td>"
+            f"<td data-label='次数'>{a['n']}</td>"
+            f"<td data-label='命中'>{a['hit']}/{a['n']}"
+            f"（{a['hit_pct'] if a['hit_pct'] is not None else '—'}）</td>"
+            f"<td data-label='平均收益'>{_pct1(a['avg_ret'])}</td></tr>"
+            for w, a in sorted(vagg["by_verdict"].items(), key=lambda x: -x[1]["n"]))
+        vtable = ("<h3>K 线买入判定回测</h3>"
+                  "<div class='tbl'><table><thead><tr>"
+                  "<th scope='col'>判定词</th><th scope='col'>次数</th>"
+                  "<th scope='col'>命中（方向一致）</th><th scope='col'>平均收益</th>"
+                  "</tr></thead><tbody>" + vrows + "</tbody></table></div>")
+
+    out = '<h2 id="backtest">预测回测（实证命中率）</h2>' + note + vtable
     if rows:
         out += ("<div class='tbl'><table><thead><tr>"
                 "<th scope='col'>标的</th><th scope='col'>预测数</th>"
