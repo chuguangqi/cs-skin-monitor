@@ -125,3 +125,64 @@ def aggregate(rows: list[dict]) -> dict:
             sum(r["avg_active_factors"] * r["n"]
                 for r in rows if r.get("avg_active_factors") is not None) / n, 1),
     }
+
+
+# ---------------------------------------------------------------- K 线判定回测
+# buy_verdict 的「可买入 / 不建议买入」准不准，和方向预测一样只能回测检验。
+# 同一套 walk-forward 机器：时点只用当时可见的 K 线特征出判定，看之后 7 天真实涨跌。
+# 判定词 → 倾向 lean：偏多/可买入→up，偏空/不建议→down，观望→flat（不算命中分母）。
+
+VERDICT_LEAN = {"可买入": "up", "偏多·观望": "up",
+                "偏空·观望": "down", "不建议买入": "down",
+                "观望": "flat", "样本不足": None}
+
+
+def evaluate_verdict(pts, horizon_days: int = HORIZON_DAYS) -> dict:
+    """单标的 K 线买入判定回测。pts 升序 4 元组（与 to_candles 同构）。
+
+    每个可评估时点用当时可见的采样出判定词，记录之后 7 天的真实涨跌；
+    按判定词分桶统计命中（lean 与实际方向一致）与平均收益。
+    """
+    from .kline import buy_verdict
+
+    buckets: dict[str, dict] = {}
+    n = 0
+    for i in range(len(pts)):
+        ev = _eval_point(pts, i, horizon_days)
+        if ev is None:
+            continue
+        row = pts[i]
+        # buy_verdict 只吃价格序列（计数传 None 保持纯 K 线特征口径）
+        pure = [(p[0], p[1], None, None) for p in pts[:i]] + [(row[0], row[1], None, None)]
+        v = buy_verdict(pure)
+        if v is None:
+            continue
+        word = v["verdict"]
+        lean = VERDICT_LEAN.get(word)
+        if lean is None:
+            continue          # 样本不足：不算判定，不进统计
+        b = buckets.setdefault(word, {"n": 0, "hit": 0, "rets": []})
+        b["n"] += 1
+        n += 1
+        if lean in ("up", "down") and lean == ev["actual"]:
+            b["hit"] += 1
+        if ev["ret_pct"] is not None:
+            b["rets"].append(ev["ret_pct"])
+    if n == 0:
+        return {"n": 0, "note": "历史不足，无可回测的判定点"}
+    out = {}
+    for word, b in buckets.items():
+        rets = b["rets"]
+        out[word] = {
+            "n": b["n"],
+            "hit": b["hit"],
+            # 方向型判定词（偏多/偏空）才算命中；观望词无方向，不进分母
+            "hit_pct": round(b["hit"] / b["n"] * 100) if lean_active(word) else None,
+            "avg_ret": round(sum(rets) / len(rets), 2) if rets else None,
+        }
+    return {"n": n, "by_verdict": out}
+
+
+def lean_active(lean_word: str) -> bool:
+    """该判定词有方向倾向（计入命中分母）；观望/样本不足不计。"""
+    return lean_word in ("可买入", "偏多·观望", "偏空·观望", "不建议买入")
