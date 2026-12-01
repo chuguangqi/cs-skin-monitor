@@ -74,6 +74,9 @@ UU_APP_SECRET = (os.getenv("UU_APP_SECRET") or "").strip()
 UU_PRIVATE_KEY = (os.getenv("UU_PRIVATE_KEY") or "").strip()
 UU_SIGN_SCHEME = (os.getenv("UU_SIGN_SCHEME") or "md5").lower()   # md5 | rsa
 UU_MARKET_PATH = (os.getenv("UU_MARKET_PATH") or "").strip()      # 必须按文档显式配置
+
+# C5GAME 开放平台（app-key 单凭据，无签名；需账号有生效的 API 套餐）
+C5_APP_KEY = (os.getenv("C5_APP_KEY") or "").strip()
 # 部分接口限 1 次/300 秒，所以默认按 300s 排；周度校准只采 5 个标的
 UU_INTERVAL = float(os.getenv("UU_INTERVAL", "300"))
 UU_MAX_SECONDS = float(os.getenv("UU_MAX_SECONDS", "840"))
