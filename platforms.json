@@ -7,7 +7,7 @@
     {
       "key": "c5",
       "enabled": false,
-      "note": "C5GAME。需自行确认接口地址与返回结构；官方 CS2 抽成 2%、单笔 100 元封顶（费率见 collector/fees.py）。",
+      "note": "C5GAME。2026-12 起走专用采集器 collector/sources/c5.py（批量接口一次采全池，50qps）；不走本文件的 generic 通道。需账号有生效的 API 套餐（会员制，免费版在个人中心开通），key 无效或套餐未生效都返回明确错误码。",
       "url": "",
       "method": "GET",
       "interval": 2.0,
