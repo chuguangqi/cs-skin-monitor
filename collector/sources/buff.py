@@ -14,6 +14,7 @@
   不要提高频率、不要对外分发数据、不要拿它做商业化。
 """
 import time
+from datetime import datetime, timezone
 
 import requests
 
@@ -111,6 +112,67 @@ def fetch_one(session: requests.Session, goods_id: str) -> dict:
         "sell_cnt": _int("sell_num"),
         "buy_cnt": _int("buy_num"),
     }
+
+
+def parse_history_points(points: list) -> list[tuple]:
+    """把 BUFF price_history 的点位解析成 [(datetime_utc, 在售最低价)]。
+
+    纯函数，无网络无库——历史端点一次性给全年日线，这是 K 线判定和
+    60 日位置分位能立刻生效的数据来源。规则：
+    - 点位格式 [毫秒时间戳, 价格]；时间戳非法或价格 None/≤0 的点直接丢弃；
+    - 同一时间戳重复出现时保留最后一次（字典语义，天然去重）；
+    - 返回按时间升序。
+    """
+    out: dict = {}
+    for p in points or []:
+        if not isinstance(p, (list, tuple)) or len(p) != 2:
+            continue
+        ms, price = p[0], p[1]
+        if not isinstance(ms, (int, float)) or ms <= 0:
+            continue
+        try:
+            price = float(price)
+        except (TypeError, ValueError):
+            continue
+        if price <= 0:
+            continue
+        ts = datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
+        out[ts] = price
+    return sorted(out.items())
+
+
+def fetch_price_history(session: requests.Session, goods_id: str,
+                        days: int = 365) -> list[tuple]:
+    """GET /api/market/goods/price_history/buff/v2 拉历史日线。
+
+    该端点**需要 Cookie**（实测 2026-12，游客态返回 Login Required），
+    所以历史回补是一次性/低频动作，不是日常采集的一部分。
+    返回 [(utc_datetime, 在售最低价)]，按时间升序。
+    """
+    r = session.get(
+        f"{BASE}/goods/price_history/buff/v2",
+        params={"game": "csgo", "goods_id": goods_id,
+                "currency": "CNY", "days": days},
+        headers={**HEADERS, **_cookie_header()},
+        timeout=config.BUFF_TIMEOUT,
+    )
+    if r.status_code != 200:
+        raise BuffError(f"HTTP {r.status_code}")
+    try:
+        data = r.json()
+    except ValueError:
+        raise BuffError("返回非 JSON（可能被风控拦截）")
+    code = data.get("code")
+    if code == "Login Required":
+        raise BuffError("Login Required：历史接口需要有效 Cookie")
+    if code != "OK":
+        raise BuffError(f"接口返回 code={code}")
+    lines = ((data.get("data") or {}).get("lines")) or []
+    sell = next((l for l in lines if l.get("key") == "sell_min_price_history"),
+                None)
+    if sell is None:
+        raise BuffError("响应缺少 sell_min_price_history 线")
+    return parse_history_points(sell.get("points") or [])
 
 
 def collect(items, on_item, on_health):
