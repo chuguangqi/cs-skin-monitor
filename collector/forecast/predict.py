@@ -2,7 +2,7 @@
 
 **诚实声明（写给看这个数的每一个人）**：
 
-这是规则型预测（动量 + 均值回归 + 供给三因子），不是统计模型。
+这是规则型预测（动量 + 均值回归 + 供给需求三因子），不是统计模型。
 统计预测体系（forecast/labels.py 打标签 → 分桶 → 统计每桶胜率）在
 采集跑满 6 个锚点（约 84 天）后有样本，届时本模块会并入统计结果
 （见 _statistical_blend，预留接口）。
@@ -26,6 +26,8 @@ MOMENTUM_24H = float(os.getenv("PRED_MOMENTUM_24H", "2.0"))   # 24h ±2% 算动�
 REVERT_ZONE = float(os.getenv("PRED_REVERT_ZONE", "20"))      # 60d 区间位置 <20% 或 >80%
 SUPPLY_DROP = float(os.getenv("PRED_SUPPLY_DROP", "-10"))     # 在售 24h 降 ≥10% 算收缩
 SUPPLY_RISE = float(os.getenv("PRED_SUPPLY_RISE", "10"))      # 在售 24h 增 ≥10% 算抛压
+BUY_RISE = float(os.getenv("PRED_BUY_RISE", "15"))       # 求购 24h 升 ≥15% 算需求进场（半权重）
+BUY_DROP = float(os.getenv("PRED_BUY_DROP", "-15"))     # 求购 24h 降 ≥15% 算需求退场
 
 
 def _parse(ts) -> datetime:
@@ -77,20 +79,38 @@ def predict(pts, horizon_days: int = 7) -> dict | None:
         elif pos_pct >= 100 - REVERT_ZONE:  # 在区间顶部 → 回归向下
             revert_score = -1.0
 
-    # ---- 因子 3：供给（24h 在售量变化：收缩=上行压力，放量=下行压力）----
+    # ---- 因子 3：供给与需求（24h 在售量 + 求购量）----
+    # 在售量收缩=上行压力、放量=抛压（原有口径）；求购量升=需求进场（半权重，
+    # 求购数据比在售稀疏，权重保守）。两者合成 [-1, 1] 的供给因子。
+    def _cnt(p, k):
+        # 点位可能是 (ts, price) 或 (ts, price, sell_cnt, buy_cnt)——
+        # 历史回补段没有计数，越界按 None 处理，供给因子自动不生效。
+        return p[k] if len(p) > k else None
+
     ref24 = _at_or_before(pts, now - timedelta(hours=24))
     supply_chg = None
-    if ref24 and ref24[2] and pts[-1][2]:
-        supply_chg = (pts[-1][2] / ref24[2] - 1) * 100
+    if ref24 and _cnt(ref24, 2) and _cnt(pts[-1], 2):
+        supply_chg = (_cnt(pts[-1], 2) / _cnt(ref24, 2) - 1) * 100
+    buy_chg = None
+    if ref24 and _cnt(ref24, 3) and _cnt(pts[-1], 3):
+        buy_chg = (_cnt(pts[-1], 3) / _cnt(ref24, 3) - 1) * 100
+
     supply_score = 0.0
     if supply_chg is not None:
         if supply_chg <= SUPPLY_DROP:
             supply_score = 1.0
         elif supply_chg >= SUPPLY_RISE:
             supply_score = -1.0
+    demand_score = 0.0
+    if buy_chg is not None:
+        if buy_chg >= BUY_RISE:
+            demand_score = 0.5
+        elif buy_chg <= BUY_DROP:
+            demand_score = -0.5
+    supply_total = max(-1.0, min(1.0, supply_score + demand_score))
 
     total = (mom_score * UP_WEIGHT + revert_score * REVERT_WEIGHT
-             + supply_score * SUPPLY_WEIGHT)
+             + supply_total * SUPPLY_WEIGHT)
     if total > 0.5:
         direction = "up"
     elif total < -0.5:
@@ -98,7 +118,7 @@ def predict(pts, horizon_days: int = 7) -> dict | None:
     else:
         direction = "flat"
 
-    active = [s for s in (mom_score, revert_score, supply_score) if s != 0]
+    active = [s for s in (mom_score, revert_score, supply_total) if s != 0]
     n_active = len(active)
     if n_active == 0:
         confidence = "无有效信号"
@@ -119,11 +139,12 @@ def predict(pts, horizon_days: int = 7) -> dict | None:
             "momentum_24h": momentum,
             "revert_pos_pct": pos_pct,
             "supply_chg_24h": supply_chg,
+            "buy_chg_24h": buy_chg,
         },
         "factor_scores": {
             "momentum": mom_score,
             "revert": revert_score,
-            "supply": supply_score,
+            "supply": supply_total,
         },
         "last": last,
     }
