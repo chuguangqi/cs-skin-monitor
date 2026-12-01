@@ -94,9 +94,10 @@ jobs:
           # 其余标的的价格由 BUFF 提供，两平台价差仍能算。
           # 2026-11-30 实测：GitHub Actions 的数据中心出口 IP 被 Steam 市场
           # 风控整段拒绝（15 个标的连续 429，ok=0），每轮白等 8 分钟，曾改 0。
-          # 2026-12-01 复探：STEAM_LIMIT=2 探针（熔断在：连续 8 次 429 中止，
-          # 探针最坏白等 ~1 分钟）。探通再升 10；仍 429 则回 0 并如实记原因。
-          STEAM_LIMIT: "2"
+          # 2026-12-01 复探：STEAM_LIMIT=2 探针仍 2/2 全 429（63 秒白等）——
+          # Actions 数据中心出口 IP 被 Steam 风控整段拒绝的现状没变，回 0。
+          # Steam 价格改由本地家宽 IP 跑 --fetch --sources steam 补采后推库。
+          STEAM_LIMIT: "0"
           HORIZON_DAYS: "14"
           LABEL_SRC: "buff"
           DRY_RUN: "0"
