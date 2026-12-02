@@ -1,4 +1,4 @@
-<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>stellar beacon babbage ORaInw 2</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>stellar beacon babbage ORaInw 2</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>计划：每次运行后计算并报告动态剩余 token</h1>
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>stellar beacon babbage ORaInw 2</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap doc-body'><p class='doc-back'><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>stellar beacon babbage ORaInw 2</h1><p class='doc-meta'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>计划：每次运行后计算并报告动态剩余 token</h1>
 <h2>目标</h2>
 <p>当前 <code>quota.py check</code> 只输出快照余量（截图录入时的数字）。改造后：每次定时运行（及手动调用技能时）都计算「动态剩余」= 快照余量 − 该模型自快照日以来流水中的实际消耗，并<b>每次都向用户报告</b>（用户已确认粒度：每次都报，预警照旧单独升级）。</p>
 <h2>改动清单（全部为增量，不动既有预警逻辑）</h2>
