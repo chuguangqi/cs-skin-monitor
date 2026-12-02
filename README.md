@@ -904,6 +904,32 @@ volume 字段暂维持 0，流动性评分 20 分权重拿不到，评分封顶 
 武器箱 + AK-47 板岩——低单价高流动性的「投入资金少」组合），拉高/囤积监测覆盖面
 同步扩大。
 
+## 九·七、自选饰品自动分析（2026-12-02 上线）
+
+看板「自选分析」节（#picker，导航可达）+ CLI 深析页，两条入口：
+
+**看板选择器（池内 41 个标的，零 JS）**
+- 收藏夹区：收藏的标的自动出全套分析块（K 线判定图 + 涨跌预测 + 信号
+  历史 + 流动性 + 持仓浮动），`<details open>` 默认展开可折叠
+- 全池选择区：每行现价 / K 线判定 / 流动性 / 预测方向，点标的名锚点跳转
+  到该标的的全套块（页面底部 `id="item-detail-<id>"`）
+
+**CLI 三命令**
+```
+python -m collector.run --favorite "沙漠之鹰 | 科林斯遗产（崭新出厂）"    # 加收藏
+python -m collector.run --unfavorite "沙漠之鹰 | 科林斯遗产（崭新出厂）"  # 取消收藏
+python -m collector.run --analyze-item "AK-47 | Redline (Field-Tested)"  # 深析页
+```
+- `--analyze-item` 支持**池外任意饰品**：自动解析 BUFF goods_id → 入库 →
+  采集 → 生成 `docs/item/<slug>.html` 深析页（Pages 部署整个 docs/，线上直链
+  可访问；中文文件名直接访问，百分号编码 URL 反而 404）
+- 收藏夹存在 `watchlist.json` 顶层 `favorites` 数组，初始预填 6 个 watch
+  标的，随时 --favorite / --unfavorite 增减
+
+**工程口径**：单标的组装层 `_item_full_assembly`（report.py）与 #kline、
+#predict 节同源复用——自选视图不另立分析口径；零 JS（details + 锚点），
+未引入 `<script>`，手机端红线（td data-label / th scope / viewport）全守。
+
 ## 十、数据怎么存（0 成本方案的关键）
 
 数据是仓库里的 `data/prices.db`，每次 Actions 跑完自动 commit 回去，靠 Git 做版本与备份。
