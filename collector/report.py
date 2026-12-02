@@ -320,12 +320,26 @@ def _item_full_assembly(conn, item_id: int, pos=None) -> str:
             f"｜在售 {_pct1(f['supply_chg_24h'], 0)}｜求购 {_pct1(f['buy_chg_24h'], 0)}"
             f"｜{pr['confidence']}（{pr['points']} 点）</p>")
 
-    # 流动性卡
+    # 流动性卡 + 买卖盘力量对比
+    sell_n = st.get("sell_cnt") or 0
+    buy_n = st.get("buy_cnt") or 0
+    ratio = f"{sell_n / buy_n:.1f}:1" if buy_n > 0 else "—"
     out.append(
         f"<p>流动性：<b>{st.get('liquidity_flag', '—')}</b>"
         f"（评分 {st.get('liquidity_score', '—')}/100）｜"
-        f"在售 {st.get('sell_cnt', '—')} / 求购 {st.get('buy_cnt', '—')}"
+        f"在售 {sell_n} / 求购 {buy_n}（买卖比 {ratio}）"
         f"｜现价 ¥{st.get('last', '—')}</p>")
+
+    # 60 日价格分位（当前价在历史区间的位置）
+    if st.get("mean_30d") and st.get("last"):
+        lo = st.get("mean_30d", 0) - st.get("std_30d", 0) * 2
+        hi = st.get("mean_30d", 0) + st.get("std_30d", 0) * 2
+        if hi > lo:
+            pctile = (st["last"] - lo) / (hi - lo) * 100
+            pos_txt = "偏低" if pctile < 25 else "偏高" if pctile > 75 else "中位"
+            out.append(
+                f"<p>60 日价格分位：<b>{pctile:.0f}%</b>（{pos_txt}）"
+                f"｜区间 ¥{lo:.2f} – ¥{hi:.2f}</p>")
 
     # 持仓浮动（有持仓时）
     if pos and pos.get("buy_price"):
@@ -351,6 +365,76 @@ def _item_full_assembly(conn, item_id: int, pos=None) -> str:
                    '<th scope="col">级别</th><th scope="col">内容</th>'
                    "</tr></thead><tbody>" + rows + "</tbody></table></div>")
     return "".join(out)
+
+
+def _market_overview_section(conn) -> str:
+    """市场概览（#overview）：今日涨跌 Top5 + 情绪指标。
+
+    数据来自 indicators.compute 全池扫描——涨跌 Top 用 24h 变化率，
+    情绪指标 = 强信号数 / 总标的（越高越热）。
+    """
+    items = store.active_items(conn)
+    movers = []
+    for it in items:
+        st = indicators.compute(conn, it["id"], src=config.LABEL_SRC)
+        if not st or st.get("chg_24h") is None:
+            continue
+        movers.append({
+            "name": it["cn_name"] or it["market_hash_name"],
+            "chg": st["chg_24h"],
+            "px": st.get("last"),
+            "liq": st.get("liquidity_flag", "—"),
+        })
+    if not movers:
+        return ("<h2 id=\"overview\">市场概览</h2>"
+                "<p class=\'muted empty\'>数据积累中，采集后自动显示今日涨跌排行。</p>")
+
+    movers.sort(key=lambda x: x["chg"], reverse=True)
+    top_up = movers[:5]
+    top_down = sorted(movers, key=lambda x: x["chg"])[:5]
+
+    # 情绪指标：强信号数 / 总标的
+    sigs = store.recent_signals(conn, limit=200)
+    strong_cnt = sum(1 for s in sigs if s["level"] == "strong")
+    total = len(movers)
+    sentiment_pct = (strong_cnt / total * 100) if total else 0
+    if sentiment_pct >= 30:
+        sentiment_txt, sentiment_cls = "偏热", "up"
+    elif sentiment_pct >= 10:
+        sentiment_txt, sentiment_cls = "温和", ""
+    else:
+        sentiment_txt, sentiment_cls = "冷静", "flat"
+
+    def _mover_row(m, dec=1):
+        chg = m["chg"]
+        cls = "up" if chg > 0 else "down" if chg < 0 else "flat"
+        arrow = "▲" if chg > 0 else "▼" if chg < 0 else "—"
+        return (f"<tr><td data-label='标的'>{html.escape(m['name'][:20])}</td>"
+                f"<td data-label='现价'>¥{m['px']:,.2f}</td>"
+                f"<td data-label='24h涨跌' class='num {cls}'>{arrow} {chg:+.{dec}f}%</td>"
+                f"<td data-label='流动性'>{html.escape(str(m['liq']))}</td></tr>")
+
+    up_rows = "".join(_mover_row(m) for m in top_up)
+    down_rows = "".join(_mover_row(m) for m in top_down)
+
+    return f"""
+  <h2 id="overview">市场概览 <span class="n">（今日涨跌 Top5 + 情绪指标）</span></h2>
+  <div class="cards">
+    <div class="card"><div class="k">情绪</div><div class="v {sentiment_cls}">{sentiment_txt}</div><div class="s">{strong_cnt} 强信号 / {total} 标的</div></div>
+    <div class="card"><div class="k">今日上涨</div><div class="v up">{len([m for m in movers if m['chg']>0])}</div></div>
+    <div class="card"><div class="k">今日下跌</div><div class="v down">{len([m for m in movers if m['chg']<0])}</div></div>
+    <div class="card"><div class="k">平均涨跌</div><div class="v">{(sum(m['chg'] for m in movers)/len(movers)):+.1f}%</div></div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th scope="col">今日涨幅 Top5</th><th scope="col" class="num">现价</th><th scope="col" class="num">24h涨跌</th><th scope="col">流动性</th></tr></thead>
+    <tbody>{up_rows}</tbody>
+  </table></div>
+  <div class="tw"><table>
+    <thead><tr><th scope="col">今日跌幅 Top5</th><th scope="col" class="num">现价</th><th scope="col" class="num">24h涨跌</th><th scope="col">流动性</th></tr></thead>
+    <tbody>{down_rows}</tbody>
+  </table></div>
+  <p class="hint">情绪指标 = 强信号数 / 总标的。偏热 ≥30%、温和 ≥10%、冷静 &lt;10%。涨跌 Top5 按 24 小时变化率排序。</p>
+"""
 
 
 def _item_picker_section(conn) -> str:
@@ -424,9 +508,27 @@ def _item_picker_section(conn) -> str:
         body = _item_full_assembly(conn, r["id"], pos)
         is_fav = r["id"] in fav_ids
         open_attr = " open" if is_fav else ""
-        # summary：精简行（标的名 + 现价 + 判定 + 流动性 + 预测方向）
+        # summary：精简行（标的名 + sparkline + 现价 + 判定 + 流动性 + 预测方向）
+        # sparkline：7 日迷你走势图（SVG，收起时也能一眼看到趋势方向）
+        spark_pts = []
+        for hr in store.history(conn, r["id"], config.LABEL_SRC, days=7):
+            p = hr["sell_min"] if hr["sell_min"] is not None else hr["buy_max"]
+            if p:
+                spark_pts.append(float(p))
+        spark_svg = ""
+        if len(spark_pts) >= 2:
+            lo, hi = min(spark_pts), max(spark_pts)
+            rng = hi - lo if hi > lo else 1
+            w, h = 60, 20
+            pts_svg = " ".join(
+                f"{w * i / (len(spark_pts)-1):.1f},{h - (p-lo)/rng*h:.1f}"
+                for i, p in enumerate(spark_pts))
+            spark_svg = (f"<svg class='picker-spark' viewBox='0 0 {w} {h}'"
+                        f"><polyline points='{pts_svg}' fill='none' "
+                        f"stroke='#1c7ed6' stroke-width='1.5'/></svg>")
         summary = (
             f"<span class='picker-name'>{html.escape(r['name'])}</span>"
+            f"{spark_svg}"
             f"<span class='picker-px num'>¥{r['px']:,.2f}</span>"
             f"<span class='picker-verdict'>{html.escape(str(r['verdict']))}</span>"
             f"<span class='picker-liq'>{html.escape(str(r['liq']))} {r['score']}</span>"
@@ -969,7 +1071,9 @@ def _calendar_section(events: list[dict] | None = None) -> str:
     if not events:
         return (head + hint +
                 '<p class="muted empty">events.json 还没有条目。'
-                '要记录新事件就加一条（date / type / name / note 带来源）。</p>')
+                '要记录新事件就加一条（date / type / name / note 带来源）。'
+                '预设模板：CS2 Major 大赛（每年 1-2 次，赛事前后饰品波动大）'
+                '/ 武器箱更新（新箱上线旧箱跌）/ 绝版公告（官方确认）。</p>')
     trs = []
     for r in events:
         when = (f"已过 {-r['days']} 天" if r["days"] < 0
@@ -1130,6 +1234,9 @@ def build(conn) -> str:
     # 持仓账本（--buy/--sell 录入，浮动+已实现盈亏）
     positions_html = _positions_section(conn)
 
+    # 市场概览（今日涨跌 Top + 情绪指标）
+    overview_html = _market_overview_section(conn)
+
     # 自选分析（收藏夹全套块 + 全池选择器）
     picker_html = _item_picker_section(conn)
 
@@ -1170,7 +1277,7 @@ def build(conn) -> str:
 
     # 页内跳转：只挂真实存在的锚点。空库时没有 ev / budget 两节，
     # 挂上去就是点了不动的死链，比没有导航更糟。
-    jumps = [("#sig-strong", "强信号"), ("#rank", "最便宜")]
+    jumps = [("#overview", "概览"), ("#sig-strong", "强信号"), ("#rank", "最便宜")]
     if 'id="ev"' in ev_html:
         jumps.append(("#ev", "期望值"))
     jumps.append(("#positions", "持仓账本"))
@@ -1241,6 +1348,8 @@ def build(conn) -> str:
     <div class="card"><div class="k">最佳挂刀</div><div class="v">{best_swap_cell}</div></div>
     <div class="card"><div class="k">数据库</div><div class="v">{store.db_size_mb()}M</div></div>
   </div>
+
+  {overview_html}
 
   <h2 id="sig-strong">强信号 <span class="n">（只列 strong，共 {len(strong)} 条 / 近期 {len(sigs)} 条）</span></h2>
   <ul class="sig">{strong_html or "<li class='muted'>近期没有强信号。</li>"}</ul>
