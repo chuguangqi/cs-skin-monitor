@@ -1204,6 +1204,7 @@ def build(conn) -> str:
         jumps.append(("#ev", "期望值"))
     jumps.append(("#positions", "持仓账本"))
     jumps.append(("#picker", "自选分析"))
+    jumps.append(("<a href='../plans/' target='_blank'>规划文档</a>", "规划文档"))
     # 租赁节常驻（年化口径不依赖数据），锚点永远有效
     jumps.append(("#rental", "租赁"))
     # 微观监测与预测两节常驻（口径说明不依赖数据）
