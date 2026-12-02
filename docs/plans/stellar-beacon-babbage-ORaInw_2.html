@@ -1,0 +1,22 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>stellar beacon babbage ORaInw 2</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>stellar beacon babbage ORaInw 2</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>计划：每次运行后计算并报告动态剩余 token</h1>
+<h2>目标</h2>
+<p>当前 <code>quota.py check</code> 只输出快照余量（截图录入时的数字）。改造后：每次定时运行（及手动调用技能时）都计算「动态剩余」= 快照余量 − 该模型自快照日以来流水中的实际消耗，并<b>每次都向用户报告</b>（用户已确认粒度：每次都报，预警照旧单独升级）。</p>
+<h2>改动清单（全部为增量，不动既有预警逻辑）</h2>
+<h3>1. <code>~/.workbuddy/skills/teleai-quota/scripts/quota.py</code></h3>
+<li>新增纯函数 <code>consumed_since(record, ledger) -&gt; int</code>：累加该模型（台账显示名小写匹配流水名）<code>ts &gt;= record.updated_at</code> 的 <code>total_tokens</code>；日期非法的流水跳过</li>
+<li>新增纯函数 <code>remaining_after_consumption(records, ledger) -&gt; list[dict]</code>：按包归属扣减——同一模型多份资源包时，按（到期日升序，余量升序）排序逐包扣减，先扣先到期/先耗尽的包；输出每包的 <code>dynamic_remaining</code> 与模型级合计</li>
+<li><code>cmd_check</code> 输出在每行追加「动态剩余 X token（已扣消耗 Y）」列；模型级汇总行单独列出</li>
+<li>单元测试（<code>test_quota.py</code> 追加）：窗口起点按 updated_at 过滤、跨包扣减顺序、无流水时动态剩余=快照值、脏流水跳过</li>
+<h3>2. 自动化任务「TeleAI 额度预警（每日 09:00 检查）」（id 29c6d0c1-eaff-44dc-b993-18a5292dc9a4）</h3>
+<li>prompt 更新：运行 check 后，<b>无论有无预警</b>都向用户报告各模型动态剩余 token（紧凑一行/模型）；有预警时预警条目照旧逐条报告并给处理建议</li>
+<h3>3. <code>~/.workbuddy/skills/teleai-quota/SKILL.md</code></h3>
+<li>「常用动作」第 1 条补充：check 输出含动态剩余；手动查询时同样向用户转述</li>
+<h2>不改的部分</h2>
+<li><code>teleai_client.py</code> 无需改动（流水已在每次调用时自动追加）</li>
+<li>预警阈值、快照数据、OCR 流程均不动；快照仍是唯一事实源，动态剩余只是快照 + 流水的派生值，不回写 quota.json（避免基线漂移）</li>
+<h2>验证</h2>
+<p>1. <code>python -m unittest test_quota</code> 全绿（现有 18 项 + 新增 4 项）</p>
+<p>2. <code>python quota.py check</code> 实跑：确认每行出现「动态剩余」列，Xing4.1 两包按规则扣减（今日消耗约 100 token，主要落在免费包）</p>
+<p>3. 自动化 prompt 更新后无需立即触发（下次 09:00 生效），在计划中向用户说明</p>
+<h2>不需要用户提供的数据</h2>
+<p>快照刷新仍走老通道（发截图或报数字）；流水由客户端自动记账。本次改动不依赖任何新输入。</p></div></body></html>
