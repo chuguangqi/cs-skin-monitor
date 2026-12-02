@@ -424,6 +424,7 @@ def _market_overview_section(conn) -> str:
     <div class="card"><div class="k">今日上涨</div><div class="v up">{len([m for m in movers if m['chg']>0])}</div></div>
     <div class="card"><div class="k">今日下跌</div><div class="v down">{len([m for m in movers if m['chg']<0])}</div></div>
     <div class="card"><div class="k">平均涨跌</div><div class="v">{(sum(m['chg'] for m in movers)/len(movers)):+.1f}%</div></div>
+    <div class="card"><div class="k">波动最大</div><div class="v">{(max(abs(m['chg']) for m in movers)):.1f}%</div><div class="s">{movers[0]['name'][:12] if movers else '—'}</div></div>
   </div>
   <div class="tw"><table>
     <thead><tr><th scope="col">今日涨幅 Top5</th><th scope="col" class="num">现价</th><th scope="col" class="num">24h涨跌</th><th scope="col">流动性</th></tr></thead>
@@ -1313,7 +1314,7 @@ def build(conn) -> str:
 <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png">
 <title>CS 饰品监控</title>
 <link rel="stylesheet" href="style.css"></head><body><div class="wrap">
-  <div class="top">
+  <div class="top" id="top">
     <h1>CS 饰品价格监控</h1>
     <div class="stamp">页面 {now} · 数据 {_esc(fresh["text"])}</div>
   </div>
@@ -1388,6 +1389,7 @@ def build(conn) -> str:
   <h2 id="sig-all">全部信号 <span class="n">（最近 {len(sigs)} 条）</span></h2>
   <ul class="sig">{sig_html}</ul>
 
+  <a href="#top" id="back-top" title="回到顶部">↑</a>
   <footer>
     <div>推送状态：{_alert_status(conn)}</div>
     <details>
