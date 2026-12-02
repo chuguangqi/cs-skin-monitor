@@ -124,6 +124,44 @@ def evaluate(conn, item, st, pos=None) -> list[Signal]:
                 {"days_left": round(left, 2)},
             ))
 
+    # 8) 持仓止盈：浮盈 ≥20% 时提醒「考虑卖出」。
+    #    与 big_move_up（全池大涨提醒）不同——这条只在你实际持仓上触发，
+    #    且带成本价→现价的盈亏数字，是「你的钱该落袋了」的提示。
+    #    冷却期内（trade_lock_until 未过）不推——平台规则强制锁仓，推了也卖不了。
+    if pos and pos["buy_price"] and st["last"] >= pos["buy_price"] * (1 + config.BIGMOVE_PCT / 100):
+        # 冷却期检查
+        locked = False
+        try:
+            lock_until = pos["trade_lock_until"]
+            if lock_until:
+                locked = datetime.now(timezone.utc) < datetime.fromisoformat(lock_until)
+        except (ValueError, KeyError, TypeError):
+            pass
+        if not locked:
+            pnl = (st["last"] / pos["buy_price"] - 1) * 100
+            out.append(Signal(
+                "position_profit_take", "strong",
+                f"{name} 持仓浮盈 {pnl:.1f}%（成本 ¥{pos['buy_price']:.2f}，"
+                f"现价 ¥{st['last']:.2f}），超过 {config.BIGMOVE_PCT:.0f}% 止盈线，"
+                f"可考虑卖出落袋",
+                {"pnl": round(pnl, 2), "cost": pos["buy_price"], "last": st["last"]},
+            ))
+
+    # 9) 低点买入：K 线显示底部 + 流动性达标时提醒「可考虑买入」。
+    #    底部判定：现价接近 60 日最低（zscore < -1.5）+ 流动性充足（不在极低档）。
+    #    这不是「全池推荐」——只对满足条件的标的出信号，避免推荐无人接盘的品种。
+    liq_flag = st.get("liquidity_flag", "充足")
+    if (st["zscore"] is not None and st["zscore"] < -1.5
+            and liq_flag != "极低"
+            and st["sell_cnt"] is not None and st["sell_cnt"] >= 50):
+        out.append(Signal(
+            "low_point_buy", "watch",
+            f"{name} 接近 60 日低点（z={st['zscore']:.1f}），在售 {st['sell_cnt']} 件、"
+            f"流动性{liq_flag}，可考虑逢低买入",
+            {"zscore": round(st["zscore"], 2), "sell_cnt": st["sell_cnt"],
+             "liquidity_score": st.get("liquidity_score")},
+        ))
+
     return out
 
 
