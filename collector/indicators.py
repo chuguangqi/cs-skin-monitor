@@ -73,6 +73,18 @@ def compute(conn, item_id: int, src: str = "steam", asof=None) -> dict | None:
     if ref24 and ref24[2]:
         cnt_chg = (sell_cnt / ref24[2] - 1) * 100 if sell_cnt else None
 
+    # 流动性评分：在售量 + 求购量 + 近期成交额的综合分（0~100）。
+    # 「买入后出不了手」的核心风险就是流动性差——评分低 = 挂单少、买家少，
+    # 卖出时可能砸不出价。阈值：sell_cnt < 50 或 buy_cnt < 10 标记为低流动性。
+    sell_n = sell_cnt or 0
+    buy_n = buy_cnt or 0
+    vol_n = volume or 0
+    liq_raw = min(sell_n / 500 * 50, 50) + min(buy_n / 100 * 30, 30) + min(vol_n / 1000 * 20, 20)
+    liquidity_score = round(min(liq_raw, 100), 1)
+    liquidity_flag = "充足" if sell_n >= 50 and buy_n >= 10 else "偏低"
+    if sell_n < 10:
+        liquidity_flag = "极低"
+
     return {
         "last": last,
         "ts": last_ts,
@@ -89,6 +101,9 @@ def compute(conn, item_id: int, src: str = "steam", asof=None) -> dict | None:
         "volume": volume,
         "spark": [p[1] for p in pts[-72:]],
         "points": len(pts),
+        # 流动性评分（0~100）与标签（充足/偏低/极低）
+        "liquidity_score": liquidity_score,
+        "liquidity_flag": liquidity_flag,
     }
 
 
