@@ -452,13 +452,11 @@ def _item_picker_section(conn) -> str:
                  '<th scope="col">预测</th></tr></thead><tbody>'
                  + "".join(trs) + "</tbody></table></div>")
 
-    # 全池全套块（锚点目的地，懒渲染：只渲染有收藏的+前 10 个，其余行点进去
-    # 才显示——静态页无法按需加载，所以全量预渲染控制在收藏+少量）
+    # 全池全套块（锚点目的地）：全量预渲染——懒渲染只做了收藏+前 10 个，
+    # 导致第 11 行以后的池行锚点是死链（点了没反应）。静态页无法按需加载，
+    # 全量渲染的代价是页面变大（约 +80KB），换来每个锚点都活着。
     detail_blocks = []
-    show_ids = fav_ids | {r["id"] for r in rows_all[:10]}
     for r in rows_all:
-        if r["id"] not in show_ids:
-            continue
         pos = None
         p = conn.execute("SELECT * FROM positions WHERE item_id = ?",
                          (r["id"],)).fetchone()
