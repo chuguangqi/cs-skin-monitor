@@ -130,3 +130,74 @@ class TestSupplyShock(unittest.TestCase):
         sigs = rules.evaluate(None, ITEM, self._st_cnt(-29.0))
         self.assertFalse(any(s.rule in ("supply_shrink", "supply_surge")
                             for s in sigs))
+
+
+class TestPositionProfitTake(unittest.TestCase):
+    """持仓止盈：浮盈 ≥20% 时推「考虑卖出」，冷却期内不推。"""
+
+    def _st(self, last=10.0):
+        return {
+            "last": last, "ts": "2026-12-02T00:00:00+00:00",
+            "chg_24h": None, "base_24h": None, "chg_7d": None,
+            "zscore": 0.0, "mean_30d": 10.0, "std_30d": 1.0,
+            "sell_cnt": 500, "buy_cnt": 100, "cnt_chg_24h": None,
+            "volume": 1000, "spark": [], "points": 10,
+            "liquidity_score": 80.0, "liquidity_flag": "充足",
+        }
+
+    def test_profit_take_fires(self):
+        pos = {"buy_price": 8.0, "trade_lock_until": None}
+        sigs = rules.evaluate(None, ITEM, self._st(10.0), pos)
+        names = [s.rule for s in sigs]
+        self.assertIn("position_profit_take", names)
+        sig = next(s for s in sigs if s.rule == "position_profit_take")
+        self.assertEqual(sig.level, "strong")
+        self.assertIn("25.0%", sig.message)
+
+    def test_no_position_no_fire(self):
+        sigs = rules.evaluate(None, ITEM, self._st(10.0), None)
+        self.assertFalse(any(s.rule == "position_profit_take" for s in sigs))
+
+    def test_below_threshold_no_fire(self):
+        pos = {"buy_price": 9.0, "trade_lock_until": None}
+        sigs = rules.evaluate(None, ITEM, self._st(10.0), pos)
+        self.assertFalse(any(s.rule == "position_profit_take" for s in sigs))
+
+    def test_locked_no_fire(self):
+        pos = {"buy_price": 8.0,
+               "trade_lock_until": "2026-12-10T00:00:00+00:00"}
+        sigs = rules.evaluate(None, ITEM, self._st(10.0), pos)
+        self.assertFalse(any(s.rule == "position_profit_take" for s in sigs))
+
+
+class TestLowPointBuy(unittest.TestCase):
+    """低点买入：zscore < -1.5 + 流动性达标时推 watch 级信号。"""
+
+    def _st(self, zscore=-2.0, sell_cnt=200, liq_flag="充足"):
+        return {
+            "last": 5.0, "ts": "2026-12-02T00:00:00+00:00",
+            "chg_24h": None, "base_24h": None, "chg_7d": None,
+            "zscore": zscore, "mean_30d": 10.0, "std_30d": 2.0,
+            "sell_cnt": sell_cnt, "buy_cnt": 50, "cnt_chg_24h": None,
+            "volume": 500, "spark": [], "points": 10,
+            "liquidity_score": 70.0, "liquidity_flag": liq_flag,
+        }
+
+    def test_low_point_fires(self):
+        sigs = rules.evaluate(None, ITEM, self._st(-2.0, 200, "充足"))
+        self.assertTrue(any(s.rule == "low_point_buy" for s in sigs))
+        sig = next(s for s in sigs if s.rule == "low_point_buy")
+        self.assertEqual(sig.level, "watch")
+        self.assertIn("低点", sig.message)
+
+    def test_very_low_liquidity_no_fire(self):
+        sigs = rules.evaluate(None, ITEM, self._st(-2.0, 5, "极低"))
+        self.assertFalse(any(s.rule == "low_point_buy" for s in sigs))
+
+    def test_insufficient_sell_cnt_no_fire(self):
+        sigs = rules.evaluate(None, ITEM, self._st(-2.0, 30, "偏低"))
+        self.assertFalse(any(s.rule == "low_point_buy" for s in sigs))
+
+    def test_not_low_zscore_no_fire(self):
+        sigs = rules.evaluate(None, ITEM, self._st(-0.5, 200, "充足"))
+        self.assertFalse(any(s.rule == "low_point_buy" for s in sigs))
