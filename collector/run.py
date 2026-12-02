@@ -147,6 +147,13 @@ def cmd_fetch(args):
             print(f"[warn] {src} 返回了未登记字段 {dropped}，已丢弃（如需要请加进 SNAPSHOT_FIELDS）")
         with store.connect() as c:
             store.save_snapshot(c, item["id"], src, **clean)
+            # Steam 参考价（BUFF 转引）落成 steam 快照：Steam 直连被风控，
+            # 这是间接拿到 Steam CN 价的通路——下游 #arb/挂刀/Steam K 线
+            # 零改动自动吃到数据。注意它是 BUFF 视角的参考价（分钟级差异），
+            # 不是 steamcommunity.com 的实时价——如实标注在 README。
+            if src == "buff" and payload.get("steam_price_cny"):
+                store.save_snapshot(c, item["id"], "steam",
+                                    sell_min=payload["steam_price_cny"])
 
     health_log: list[tuple] = []
 
