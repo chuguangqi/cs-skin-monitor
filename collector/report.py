@@ -178,6 +178,75 @@ def _rank_table(res, limit: int = 12) -> str:
   {deg}{exc}</p>""" + FRICTION_NOTE
 
 
+def _positions_section(conn) -> str:
+    """持仓账本（#positions）：未平仓持仓的浮动盈亏 + 已平仓的已实现盈亏。
+
+    数据来自 positions（买入录入）与 realized_trades（卖出落账）。
+    浮动盈亏用最近一轮采集价；已实现盈亏扣双边手续费（fees 口径）。
+    没有任何持仓时如实说「还没有记录」——不造假数字。
+    """
+    from . import store
+
+    def _pct1(x):
+        return f"{x * 100:+.1f}%" if x is not None else "—"
+
+    out = []
+    opens = []
+    for p in store.positions(conn):
+        it = conn.execute("SELECT cn_name FROM items WHERE id = ?",
+                          (p["item_id"],)).fetchone()
+        st = indicators.compute(conn, p["item_id"])
+        last = st["last"] if st else None
+        unpnl = (last / p["buy_price"] - 1) if (last and p["buy_price"]) else None
+        opens.append((it["cn_name"] if it else "?", p, last, unpnl))
+    if opens:
+        rows = "".join(
+            f"<tr><td data-label='标的'>{html.escape(nm)}</td>"
+            f"<td data-label='成本'>¥{p['buy_price']:.2f}</td>"
+            f"<td data-label='现价'>¥{last:.2f}</td>"
+            f"<td data-label='浮动盈亏'>{_pct1(unpnl)}</td>"
+            f"<td data-label='冷却至'>{(p['trade_lock_until'] or '—')[:10]}</td></tr>"
+            for nm, p, last, unpnl in sorted(opens, key=lambda x: x[3] or 0))
+        out.append(
+            "<h3>未平仓持仓</h3>"
+            "<div class='tbl'><table><thead><tr>"
+            "<th scope='col'>标的</th><th scope='col'>成本</th>"
+            "<th scope='col'>现价</th><th scope='col'>浮动盈亏</th>"
+            "<th scope='col'>冷却至</th></tr></thead><tbody>"
+            + rows + "</tbody></table></div>")
+
+    closed = store.realized_trades(conn)
+    if closed:
+        tot_pnl = sum(c["pnl_cny"] for c in closed)
+        rows = "".join(
+            f"<tr><td data-label='标的'>{html.escape(c['cn_name'] or '?')}</td>"
+            f"<td data-label='买→卖'>¥{c['buy_price']:.2f} → ¥{c['sell_price']:.2f}</td>"
+            f"<td data-label='净盈亏'>{_pct1(c['pnl_pct'])}"
+            f"（¥{c['pnl_cny']:+.2f}）</td>"
+            f"<td data-label='平仓日'>{c['closed_at'][:10]}</td></tr>"
+            for c in closed)
+        out.append(
+            "<h3>已平仓成交</h3>"
+            "<div class='tbl'><table><thead><tr>"
+            "<th scope='col'>标的</th><th scope='col'>买→卖</th>"
+            "<th scope='col'>净盈亏</th><th scope='col'>平仓日</th>"
+            "</tr></thead><tbody>" + rows
+            + f"<tr><td data-label='标的'><b>合计</b></td>"
+            f"<td data-label='买→卖'>{len(closed)} 笔</td>"
+            f"<td data-label='净盈亏'><b>¥{tot_pnl:+.2f}</b></td>"
+            f"<td data-label='平仓日'>—</td></tr>"
+            + "</tbody></table></div>")
+
+    head = ('<p class="hint">持仓账本：--buy 记买入、--sell 记卖出（净盈亏扣双边费）。'
+            '浮动盈亏按最近采集价；已实现盈亏按平仓平台费率结算。'
+            '冷却期（买入后 7 天）由平台规则强制，止损规则（position_stop）'
+            '在冷却外持续监控。</p>')
+    if not out:
+        head = ('<p class="muted empty">还没有持仓记录。'
+                '买入用 --buy \"标的\" 价格，卖出用 --sell \"标的\" 价格。</p>')
+    return '<h2 id="positions">持仓账本</h2>' + head + "".join(out)
+
+
 def _ev_section(res: dict, limit: int = 6) -> str:
     """期望值：上面那张横截面表说「谁便宜」，这一节说「便宜到值不值得占 14 天」。
 
@@ -839,6 +908,9 @@ def build(conn) -> str:
                       horizon=config.HORIZON_DAYS, items=items)
     ev_html = _ev_section(ev_res)
 
+    # 持仓账本（--buy/--sell 录入，浮动+已实现盈亏）
+    positions_html = _positions_section(conn)
+
     # 租赁和横截面共用一份池内报价（px / cost / vol_14d），
     # smallcap.annotate 顺手把 14 天常规波动补上，grade 才有的比。
     rental_html = _rental_section(
@@ -879,6 +951,7 @@ def build(conn) -> str:
     jumps = [("#sig-strong", "强信号"), ("#rank", "最便宜")]
     if 'id="ev"' in ev_html:
         jumps.append(("#ev", "期望值"))
+    jumps.append(("#positions", "持仓账本"))
     # 租赁节常驻（年化口径不依赖数据），锚点永远有效
     jumps.append(("#rental", "租赁"))
     # 微观监测与预测两节常驻（口径说明不依赖数据）
@@ -1101,6 +1174,8 @@ def build(conn) -> str:
   {rank_html}
 
   {ev_html}
+
+  {positions_html}
 
   {rental_html}
 
