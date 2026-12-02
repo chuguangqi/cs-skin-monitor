@@ -216,6 +216,11 @@ def cmd_fetch(args):
             if src == "buff" and payload.get("steam_price_cny"):
                 store.save_snapshot(c, item["id"], "steam",
                                     sell_min=payload["steam_price_cny"])
+            # volume（24h 成交量）从 BUFF info 的 recent_sold_count 落地——
+            # 流动性评分的成交额权重此前永远拿 0 分（steam 源不采集）。
+            if src == "buff" and payload.get("volume"):
+                store.save_snapshot(c, item["id"], "buff", volume=payload["volume"],
+                                    ts=store.utc_now())
 
     health_log: list[tuple] = []
 
@@ -962,7 +967,7 @@ def cmd_backfill_history(args):
         for idx, row in enumerate(rows):
             gid = row["buff_goods_id"]
             try:
-                pts = buff.fetch_price_history(s, gid, days=args.history_days)
+                series = buff.fetch_price_history(s, gid, days=args.history_days)
             except Exception as e:                     # noqa: BLE001
                 fail += 1
                 print(f"  [backfill] FAIL {row['market_hash_name']} -> {e}")
@@ -971,17 +976,35 @@ def cmd_backfill_history(args):
                           "先跑 --buff-check 确认，再更新 Cookie。")
                     break
             else:
+                sm = series["sell_min"]
+                bm = series["buy_max"]
+                sc = series["sell_cnt"]
                 with store.connect() as c:
-                    for ts, price in pts:
+                    # 三条线按时间戳对齐写入（INSERT OR REPLACE 幂等）；
+                    # buy_max/sell_cnt 是 2026-12-02 起新增的回补维度——labels
+                    # 的出场价与 supply/demand 信号靠它们才有历史样本。
+                    for ts, price in sm:
+                        snap = {"sell_min": price}
+                        hit = next((b for b in bm if abs(
+                            (b[0] - ts).total_seconds()) < 43200), None)
+                        if hit:
+                            snap["buy_max"] = hit[1]
+                        hc = next((n for n in sc if abs(
+                            (n[0] - ts).total_seconds()) < 43200), None)
+                        if hc:
+                            snap["sell_cnt"] = hc[1]     # 元组 (ts, count)
                         store.save_snapshot(c, row["id"], "buff",
-                                            sell_min=price,
-                                            ts=ts.replace(microsecond=0).isoformat())
+                                            ts=ts.replace(microsecond=0).isoformat(),
+                                            **snap)
                 ok += 1
-                points += len(pts)
-                if pts:
-                    oldest = min(oldest, pts[0][0]) if oldest else pts[0][0]
-                    newest = max(newest, pts[-1][0]) if newest else pts[-1][0]
-                print(f"  [backfill] OK {row['market_hash_name']}: {len(pts)} 点")
+                points += len(sm)
+                if sm:
+                    oldest = min(oldest, sm[0][0]) if oldest else sm[0][0]
+                    newest = max(newest, sm[-1][0]) if newest else sm[-1][0]
+                extra = len(bm) + len(sc)
+                print(f"  [backfill] OK {row['market_hash_name']}: "
+                      f"{len(sm)} 点（buy_max {len(bm)} / sell_cnt {len(sc)}"
+                      f"{'，对齐写入' if extra else ''}）")
             if idx < len(rows) - 1:
                 _time.sleep(config.BUFF_INTERVAL)
     span = (f"{oldest:%Y-%m-%d} ~ {newest:%Y-%m-%d}" if oldest and newest else "无数据")
