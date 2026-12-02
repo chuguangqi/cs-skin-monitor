@@ -282,6 +282,17 @@ def recent_signals(conn, limit: int = 50):
     ).fetchall()
 
 
+def recent_signals_by_item(conn, item_id: int, limit: int = 20):
+    """单个标的的信号历史（自选分析用）。索引 idx_sig_item_rule_ts 支撑。"""
+    return conn.execute(
+        """SELECT s.*, i.market_hash_name, i.cn_name
+           FROM signals s JOIN items i ON i.id = s.item_id
+           WHERE s.item_id = ?
+           ORDER BY s.ts DESC LIMIT ?""",
+        (item_id, limit),
+    ).fetchall()
+
+
 def vacuum() -> None:
     with connect() as conn:
         conn.execute("VACUUM")
