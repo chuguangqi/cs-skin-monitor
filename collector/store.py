@@ -16,6 +16,7 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 MIGRATIONS = [
     (2, "002_forecast.sql"),
     (3, "003_alert.sql"),
+    (4, "004_positions.sql"),
 ]
 
 
@@ -191,6 +192,85 @@ def positions(conn):
         """SELECT p.*, i.market_hash_name, i.cn_name
            FROM positions p JOIN items i ON i.id = p.item_id"""
     ).fetchall()
+
+
+def save_position(conn, item_id: int, buy_price: float, *, qty: int = 1,
+                  platform: str = "buff", trade_lock_until: str | None = None,
+                  note: str = "") -> None:
+    """记买入持仓（open position）。同一标的重复记 = 覆盖（新买入替换旧持仓）。
+
+    trade_lock_until：平台规则——买入后 7×24h 才能再卖，调用方传冷却到期时间。
+    """
+    conn.execute(
+        """INSERT OR REPLACE INTO positions
+           (item_id, buy_price, qty, buy_date, trade_lock_until, note)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (item_id, buy_price, qty, utc_now(), trade_lock_until, note),
+    )
+    conn.commit()
+
+
+def realized_trades(conn, limit: int = 100):
+    """已平仓成交（最近 limit 笔）。"""
+    return conn.execute(
+        """SELECT r.*, i.market_hash_name, i.cn_name
+           FROM realized_trades r JOIN items i ON i.id = r.item_id
+           ORDER BY r.closed_at DESC LIMIT ?""",
+        (limit,),
+    ).fetchall()
+
+
+def open_position(conn, item_id: int):
+    """单个标的的未平仓持仓；没有返回 None。"""
+    return conn.execute(
+        "SELECT * FROM positions WHERE item_id = ?", (item_id,)
+    ).fetchone()
+
+
+def _fee_total(platform: str) -> float:
+    """双边费率合计（买入侧 + 卖出侧），记账展示用。
+
+    买入侧各家都不收买家费（BUYER_FEE），卖出侧取 rule(platform).rate。
+    """
+    from .fees import BUYER_FEE, rule
+    return float(rule(platform).rate) + float(BUYER_FEE.get(platform, 0.0))
+
+
+def record_sale(conn, item_id: int, sell_price: float, *, platform: str = "buff",
+                qty: int | None = None, closed_at: str | None = None,
+                note: str = "") -> dict | None:
+    """卖出落账：关闭 open position，算净盈亏写 realized_trades。
+
+    P&L 口径（与 forecasts/fees 一致）：
+      cost   = fees.cost_to_buy(platform, buy_price)   买入总成本（含费）
+      proceeds = fees.net_proceeds(platform, sell_price) 卖出净得（含费）
+      pnl_pct = proceeds / cost - 1
+    没有 open position（没记录过买入）→ 返回 None，不写任何东西。
+    """
+    from .fees import cost_to_buy, net_proceeds, rule
+
+    pos = open_position(conn, item_id)
+    if pos is None:
+        return None
+    buy_price = float(pos["buy_price"])
+    q = int(qty or pos["qty"] or 1)
+    cost = cost_to_buy(platform, buy_price)
+    proceeds = net_proceeds(platform, sell_price) * q
+    pnl_pct = proceeds / (cost * q) - 1 if cost > 0 else 0.0
+    pnl_cny = proceeds - cost * q
+    ts = closed_at or utc_now()
+    conn.execute(
+        """INSERT INTO realized_trades
+           (item_id, buy_price, sell_price, qty, pnl_pct, pnl_cny, fee_pct,
+            platform, closed_at, note)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                 (item_id, buy_price, sell_price, q, pnl_pct, pnl_cny,
+         _fee_total(platform), platform, ts, note),
+    )
+    conn.execute("DELETE FROM positions WHERE item_id = ?", (item_id,))
+    conn.commit()
+    return {"item_id": item_id, "buy_price": buy_price, "sell_price": sell_price,
+            "qty": q, "pnl_pct": pnl_pct, "pnl_cny": pnl_cny, "closed_at": ts}
 
 
 def recent_signals(conn, limit: int = 50):
