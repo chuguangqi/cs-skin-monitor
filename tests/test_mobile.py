@@ -113,18 +113,23 @@ class TestReportStructure(_Db):
 
     def test_mobile_shell(self):
         html = self._html()
-        for token in ('name="viewport"', "width=device-width",
-                      "@media (max-width:680px)", 'rel="manifest"',
+        # HTML 内的 meta/link 壳
+        for token in ('name="viewport"', "width=device-width", 'rel="manifest"',
                       'rel="apple-touch-icon"', "theme-color",
                       "apple-mobile-web-app-capable"):
             self.assertIn(token, html, token)
+        # CSS 已外移到 style.css（单一事实源）
+        css = Path(__file__).resolve().parents[1] / "docs" / "style.css"
+        self.assertIn("@media (max-width:680px)", css.read_text(encoding="utf-8"))
 
     def test_anchors_for_deeplink(self):
         """推送消息里带的锚点要能跳转，否则点开还得自己找。"""
         html = self._html()
         for anchor in ('id="rank"', 'id="arb"', 'id="sig-all"', 'id="prices"'):
             self.assertIn(anchor, html)
-        self.assertIn("scroll-margin-top", html)
+        # 样式已外移到 docs/style.css（单一事实源）——锚点留白在那里
+        css = Path(__file__).resolve().parents[1] / "docs" / "style.css"
+        self.assertIn("scroll-margin-top", css.read_text(encoding="utf-8"))
 
     def test_lead_summary_present(self):
         html = self._html()
