@@ -118,7 +118,7 @@ details { background:var(--card); border:1px solid var(--line);
            overflow:hidden; }
 details summary { cursor:pointer; padding:11px 14px; font-weight:600;
                   font-size:14px; list-style:none; display:flex;
-                  align-items:center; gap:8px; }
+                  align-items:center; gap:8px; flex-wrap:wrap; }
 details summary::-webkit-details-marker { display:none; }
 details summary::before { content:"◆"; font-size:10px; color:var(--accent); }
 details[open] summary::before { content:"◆"; }
@@ -216,19 +216,19 @@ h1 .n { font-size:12px; color:var(--muted); font-weight:400; }
   td.rk-n { display:none; }
   .rkno { display:inline; font-size:13px; }
 
-  /* 锚点块（item-detail-*）：移动端卡片化，区分于正文 */
-  div[id^="item-detail-"] { background:var(--card); border:1px solid var(--line);
-                           border-radius:12px; padding:12px 14px; margin:10px 0;
-                           box-shadow:var(--shadow); scroll-margin-top:72px; }
-  div[id^="item-detail-"] h3 { margin-top:0; }
-  div[id^="item-detail-"] .tbl { margin:8px 0; }
-
   /* 信号列表 */
   ul.sig li { padding:10px 13px; }
   .hint { font-size:12px; }
   .banner { font-size:12.5px; }
   details summary { font-size:13.5px; padding:12px 14px; min-height:44px;
                     display:flex; align-items:center; }
+  /* picker summary：行内紧凑布局（标的名 + 现价 + 判定 + 流动性 + 方向） */
+  .picker-name { font-weight:600; font-size:14px; flex:1; min-width:0;
+                 overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .picker-px { font-size:13px; white-space:nowrap; }
+  .picker-verdict { font-size:12px; color:var(--muted); white-space:nowrap; }
+  .picker-liq { font-size:11px; color:var(--muted); white-space:nowrap; }
+  .picker-dir { font-size:12px; font-weight:600; white-space:nowrap; margin-left:auto; }
   details .det-body { padding:6px 14px 14px; }
   details p { margin:6px 0; }
 
