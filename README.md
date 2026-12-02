@@ -889,6 +889,21 @@ Actions 里也有同名工作流 `alert-test`（手动触发，10 秒出结果�
 看板「持仓账本」节（#positions）：未平仓持仓（成本/现价/浮动盈亏/冷却至）+ 已平仓成交（买→卖/净盈亏/平仓日/合计）。止损规则（position_stop）本来就在监控持仓，账本让它有了完整的生命周期：买入 → 监控 → 卖出 → 落账。冷却期内 --sell 会被平台规则挡住（记了 trade_lock_until，规则侧如实提示）。
 
 ---
+## 九·六、历史回补升级：buy_max/sell_cnt 解冻 labels（2026-12-02）
+
+BUFF `price_history/buff/v2` 接口实际返回 **6 条线**（在售最低/求购最高/在售数量/
+成交记录/出售价格/购买价格），回补此前只解析了 sell_min 一条——labels 的出场价
+（buy_max）因此无历史样本，全链路空转。2026-12-02 补上 buy_max_price_history 与
+sell_num_history 解析后一次性回补：**2484 点、buy_max/sell_cnt 各 62 天历史**，
+labels 从 0 → **41 条**，forecasts/bucket_stats/ev 链路解冻（在售最低价线仍是
+主线，买卖盘线按 ±12h 时间对齐写入）。
+
+如实说明两处：① BUFF info 的 `recent_sold_count`（24h 成交量）实测全标的返回 0——
+volume 字段暂维持 0，流动性评分 20 分权重拿不到，评分封顶 80；代码已接，BUFF 一旦
+填值自动生效。② watch 高频名单从 1 个扩到 6 个（科林斯遗产 + 梦魇/千瓦/反冲/裂空
+武器箱 + AK-47 板岩——低单价高流动性的「投入资金少」组合），拉高/囤积监测覆盖面
+同步扩大。
+
 ## 十、数据怎么存（0 成本方案的关键）
 
 数据是仓库里的 `data/prices.db`，每次 Actions 跑完自动 commit 回去，靠 Git 做版本与备份。
