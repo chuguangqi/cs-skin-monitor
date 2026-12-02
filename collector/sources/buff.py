@@ -129,6 +129,10 @@ def fetch_one(session: requests.Session, goods_id: str) -> dict:
         # info 里没有就回 raw.data.goods_info 取。
         "steam_price_cny": (_num("steam_price_cny")
                             or _steam_cny(raw)),
+        # 24h 成交量（BUFF info 的 recent_sold_count）——volume 字段此前
+        # 0% 填充（只有 steam.py 采，STEAM_LIMIT=0 从不跑），流动性评分
+        # 的 20 分权重永远拿 0。从 BUFF 直接落地补上。
+        "volume": _int("recent_sold_count"),
     }
 
 
@@ -190,7 +194,42 @@ def fetch_price_history(session: requests.Session, goods_id: str,
                 None)
     if sell is None:
         raise BuffError("响应缺少 sell_min_price_history 线")
-    return parse_history_points(sell.get("points") or [])
+    # 2026-12-02 实测：同一接口还返回 buy_max_price_history（求购最高价）与
+    # sell_num_history（在售数量）两条线——labels 的出场价与 supply/demand 信号
+    # 一直空转就是因为这两条线从未被解析。两条线可能缺失（老标的/接口变更），
+    # 缺失按空列表处理，不阻断 sell_min 主线的回补。
+    buy = next((l for l in lines if l.get("key") == "buy_max_price_history"),
+               None)
+    cnt = next((l for l in lines if l.get("key") == "sell_num_history"),
+               None)
+    return {
+        "sell_min": parse_history_points(sell.get("points") or []),
+        "buy_max": parse_history_points(buy.get("points") or []) if buy else [],
+        "sell_cnt": parse_count_points(cnt.get("points") or []) if cnt else [],
+    }
+
+
+def parse_count_points(points: list) -> list[tuple]:
+    """解析数量线（在售数量历史）→ [(utc_datetime, count)]。
+
+    与 parse_history_points 同构但值是整数计数；非法/负数点丢弃，
+    同时间戳保留最后一次。缺失线调用方拿到空列表。
+    """
+    out: dict = {}
+    for p in points or []:
+        if not isinstance(p, (list, tuple)) or len(p) != 2:
+            continue
+        ms, n = p[0], p[1]
+        if not isinstance(ms, (int, float)) or ms <= 0:
+            continue
+        try:
+            n = int(float(n))
+        except (TypeError, ValueError):
+            continue
+        if n < 0:
+            continue
+        out[datetime.fromtimestamp(ms / 1000, tz=timezone.utc)] = n
+    return sorted(out.items())
 
 
 def collect(items, on_item, on_health):
