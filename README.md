@@ -879,6 +879,16 @@ Actions 里也有同名工作流 `alert-test`（手动触发，10 秒出结果�
 
 ---
 
+## 九·五、持仓账本（--buy / --sell）
+
+系统此前是「监控 + 信号」，缺最后一环：**你的实际交易记录**。持仓账本补上它：
+
+- `--buy "Desert Eagle | Corinthian (Factory New)" 6.50` —— 记买入持仓（自动记 7 天冷却到期时间）
+- `--sell "Desert Eagle | Corinthian (Factory New)" 7.20` —— 卖出落账：关闭持仓、算净盈亏（**扣双边手续费**，与 fees.py 同一口径）写 realized_trades
+
+看板「持仓账本」节（#positions）：未平仓持仓（成本/现价/浮动盈亏/冷却至）+ 已平仓成交（买→卖/净盈亏/平仓日/合计）。止损规则（position_stop）本来就在监控持仓，账本让它有了完整的生命周期：买入 → 监控 → 卖出 → 落账。冷却期内 --sell 会被平台规则挡住（记了 trade_lock_until，规则侧如实提示）。
+
+---
 ## 十、数据怎么存（0 成本方案的关键）
 
 数据是仓库里的 `data/prices.db`，每次 Actions 跑完自动 commit 回去，靠 Git 做版本与备份。
