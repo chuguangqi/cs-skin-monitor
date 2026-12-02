@@ -354,10 +354,11 @@ def _item_full_assembly(conn, item_id: int, pos=None) -> str:
 
 
 def _item_picker_section(conn) -> str:
-    """自选分析（#picker）：收藏夹全套块（默认展开）+ 全池精简行（锚点跳转）。
+    """自选分析（#picker）：每个标的一个 details 折叠块——点击就地展开/收起。
 
-    零 JS：收藏夹块用 <details open> 包裹可折叠；全池每行一个锚点，
-    点「展开分析」跳到页面底部预渲染的全套块（id=item-detail-<id>）。
+    零 JS：details 是浏览器原生折叠控件。收藏夹默认展开（details open），
+    全池默认收起（点 summary 展开全套分析）。视觉面积大幅压缩——41 个标的
+    收起时只占一行标题，点击展开才显示 K 线判定 + 预测 + 信号历史 + 流动性。
     favorites 从 watchlist.json 读（CLI --favorite 管理）。
     """
     import json
@@ -369,7 +370,7 @@ def _item_picker_section(conn) -> str:
         try:
             data = json.loads(wl.read_text(encoding="utf-8"))
             favorites = data.get("favorites") if isinstance(data, dict) else []
-            favorites = favorites or []      # 键存在但值为 null 时容错
+            favorites = favorites or []
         except (ValueError, OSError):
             favorites = []
 
@@ -400,7 +401,6 @@ def _item_picker_section(conn) -> str:
             "direction": (pr or {}).get("direction"),
         })
         cn = it["cn_name"] or ""
-        # sqlite3.Row 不支持 .get()——下标容错
         try:
             is_watch = bool(it["watch"])
         except (KeyError, IndexError, TypeError):
@@ -409,63 +409,36 @@ def _item_picker_section(conn) -> str:
             fav_ids.add(it["id"])
 
     head = ('<h2 id="picker">自选分析</h2>'
-            '<p class="hint">收藏夹里的标的自动出全套分析（K 线判定 + 涨跌预测 + '
-            '信号历史 + 流动性 + 持仓）。全池列表点「展开分析」跳到该标的'
-            '的全套块。收藏用 --favorite / --unfavorite 命令管理。</p>')
+            '<p class="hint">每个标的点击展开全套分析（K 线判定 + 涨跌预测 + '
+            '信号历史 + 流动性 + 持仓）。收藏夹默认展开，全池默认收起。'
+            '收藏用 --favorite / --unfavorite 命令管理。</p>')
 
-    # 收藏夹全套块
-    fav_html = ""
-    if fav_ids:
-        blocks = []
-        for r in rows_all:
-            if r["id"] not in fav_ids:
-                continue
-            pos = None
-            p = conn.execute("SELECT * FROM positions WHERE item_id = ?",
-                            (r["id"],)).fetchone()
-            if p:
-                pos = dict(p)
-            blocks.append(_item_full_assembly(conn, r["id"], pos))
-        fav_html = ("".join(f"<details open><summary>{html.escape(r['name'])}"
-                            "</summary>{b}</details>"
-                            for r, b in zip([x for x in rows_all if x["id"] in fav_ids],
-                                           blocks))
-                     if blocks else
-                     "<p class='muted empty'>收藏夹是空的——运行 "
-                     "--favorite 加上标的名即可。</p>")
-
-    # 全池精简行 + 锚点
-    trs = []
-    for r in rows_all:
-        anchor = f"item-detail-{r['id']}"
-        trs.append(
-            f"<tr><td data-label='标的'><a href='#{anchor}'"
-            f">{html.escape(r['name'])}</a></td>"
-            f"<td data-label='现价'>¥{r['px']:,.2f}</td>"
-            f"<td data-label='K线判定'>{html.escape(str(r['verdict']))}</td>"
-            f"<td data-label='流动性'>{html.escape(str(r['liq']))}"
-            f" {r['score']}</td>"
-            f"<td data-label='预测'>{dmap.get(r['direction'], '—')}</td></tr>")
-    pool_html = ("<div class='tbl'><table><thead><tr>"
-                 '<th scope="col">标的</th><th scope="col" class="num">现价</th>'
-                 '<th scope="col">K线判定</th><th scope="col">流动性</th>'
-                 '<th scope="col">预测</th></tr></thead><tbody>'
-                 + "".join(trs) + "</tbody></table></div>")
-
-    # 全池全套块（锚点目的地）：全量预渲染——懒渲染只做了收藏+前 10 个，
-    # 导致第 11 行以后的池行锚点是死链（点了没反应）。静态页无法按需加载，
-    # 全量渲染的代价是页面变大（约 +80KB），换来每个锚点都活着。
-    detail_blocks = []
+    # 每个标的一个 details 块（收藏=open，全池=收起）
+    blocks = []
     for r in rows_all:
         pos = None
         p = conn.execute("SELECT * FROM positions WHERE item_id = ?",
                          (r["id"],)).fetchone()
         if p:
             pos = dict(p)
-        detail_blocks.append(
-            f"<div id='item-detail-{r['id']}'>{_item_full_assembly(conn, r['id'], pos)}</div>")
+        body = _item_full_assembly(conn, r["id"], pos)
+        is_fav = r["id"] in fav_ids
+        open_attr = " open" if is_fav else ""
+        # summary：精简行（标的名 + 现价 + 判定 + 流动性 + 预测方向）
+        summary = (
+            f"<span class='picker-name'>{html.escape(r['name'])}</span>"
+            f"<span class='picker-px num'>¥{r['px']:,.2f}</span>"
+            f"<span class='picker-verdict'>{html.escape(str(r['verdict']))}</span>"
+            f"<span class='picker-liq'>{html.escape(str(r['liq']))} {r['score']}</span>"
+            f"<span class='picker-dir'>{dmap.get(r['direction'], '—')}</span>")
+        blocks.append(
+            f"<details{open_attr}><summary>{summary}</summary>"
+            f"<div class='det-body'>{body}</div></details>")
 
-    return head + fav_html + pool_html + "".join(detail_blocks)
+    if not blocks:
+        return head + "<p class='muted empty'>还没有可分析的标的。</p>"
+    return head + "".join(blocks)
+
 
 
 def build_item(conn, item_id: int) -> str:
@@ -487,11 +460,11 @@ def build_item(conn, item_id: int) -> str:
             f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{html.escape(title)}</title>"
             f"<link rel='stylesheet' href='../style.css'></head><body>"
-            f"<div class='wrap'><p><a href='../'>← 返回看板</a></p>"
+            f"<div class='wrap'><p class='doc-back'><a href='../'>← 返回看板</a></p>"
             f"<h1>{html.escape(item['cn_name'] or item['market_hash_name'])}"
-            f" <span class='n'>深析页</span></h1>")
+            f" <span class='n'>深析页</span></h1>"
+            f"<p class='doc-meta'>cs-skin-monitor · 单标的深度分析</p>")
     return head + body + "</div></body></html>"
-
 
 def _ev_section(res: dict, limit: int = 6) -> str:
     """期望值：上面那张横截面表说「谁便宜」，这一节说「便宜到值不值得占 14 天」。
