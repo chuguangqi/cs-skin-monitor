@@ -172,10 +172,27 @@ h1 .n { font-size:12px; color:var(--muted); font-weight:400; }
   .lead .box { padding:8px 9px; }
   .lead .v { font-size:13px; }
   .lead .k, .lead .s { font-size:10px; }
+
+  /* 超窄屏（≤360px）：首屏三格挤不下，转两列 */
+  @media (max-width:360px) {
+    .lead { grid-template-columns:repeat(2,1fr); }
+  }
+
   .cards { grid-template-columns:repeat(4,1fr); gap:7px; }
   .card { padding:9px 12px; }
   .card .v { font-size:16px; }
   .card .k { font-size:10px; }
+
+  /* 导航芯片：加大点击区 + 滚动捕捉 */
+  .jump { scroll-snap-type:x mandatory; padding-bottom:4px; }
+  .jump a { scroll-snap-align:start; min-height:36px;
+            padding:10px 14px; font-size:13px; display:inline-flex;
+            align-items:center; }
+
+  /* h2 锚点跳转留白：移动端吸顶栏更高（含安全区），留白加大 */
+  h2 { scroll-margin-top:72px; }
+
+  /* 表格转卡片流 */
   table, thead, tbody, tr, td, th { display:block; }
   thead { display:none; }
   .tw { overflow:visible; border-radius:0; box-shadow:none; }
@@ -198,8 +215,40 @@ h1 .n { font-size:12px; color:var(--muted); font-weight:400; }
   td.route::before { display:block; margin-bottom:1px; }
   td.rk-n { display:none; }
   .rkno { display:inline; font-size:13px; }
+
+  /* 锚点块（item-detail-*）：移动端卡片化，区分于正文 */
+  div[id^="item-detail-"] { background:var(--card); border:1px solid var(--line);
+                           border-radius:12px; padding:12px 14px; margin:10px 0;
+                           box-shadow:var(--shadow); scroll-margin-top:72px; }
+  div[id^="item-detail-"] h3 { margin-top:0; }
+  div[id^="item-detail-"] .tbl { margin:8px 0; }
+
+  /* 信号列表 */
   ul.sig li { padding:10px 13px; }
   .hint { font-size:12px; }
   .banner { font-size:12.5px; }
-  details summary { font-size:13.5px; }
+  details summary { font-size:13.5px; padding:12px 14px; min-height:44px;
+                    display:flex; align-items:center; }
+  details .det-body { padding:6px 14px 14px; }
+  details p { margin:6px 0; }
+
+  /* 深析页/规划页（doc-body）内的表格也转卡片流 */
+  .doc-body table, .doc-body thead, .doc-body tbody, .doc-body tr,
+  .doc-body td, .doc-body th { display:block; }
+  .doc-body thead { display:none; }
+  .doc-body table { border:0; background:transparent; border-radius:0; }
+  .doc-body tr { background:var(--card); border:1px solid var(--line);
+                 border-radius:10px; margin-bottom:8px; padding:2px 0; }
+  .doc-body td { display:flex; justify-content:space-between; align-items:baseline;
+                 gap:8px; border:0; padding:4px 12px; }
+  .doc-body td::before { content:attr(data-label); color:var(--muted);
+                         font-size:11px; flex:0 0 auto; }
+  .doc-body td[data-label=""]::before { display:none; }
+  .doc-body td.name { display:block; font-size:15px; font-weight:600;
+                      padding:8px 12px 6px; }
+  .doc-body pre { font-size:13px; padding:10px 12px; }
+  .doc-body h4 { font-size:15px; }
+  .doc-body li { font-size:14px; }
+  /* SVG 走势图自适应（深析页/规划页里的 .tbl svg） */
+  .doc-body .tbl svg, .tbl svg { width:100%; height:auto; max-height:200px; }
 }
