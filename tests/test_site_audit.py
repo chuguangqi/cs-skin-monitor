@@ -203,3 +203,70 @@ class TestFrictionCaveat(_StaleDb):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestItemPicker(unittest.TestCase):
+    """自选分析节：收藏夹全套块 + 全池精简行 + 锚点（零 JS）。"""
+
+    def setUp(self):
+        self._old_db = config.DB_PATH
+        config.DB_PATH = Path(tempfile.mkdtemp()) / "a.db"
+        store.init_db()
+        # watchlist favorites 指向临时文件
+        self._old_wl = config.WATCHLIST_PATH
+        self.wl = Path(tempfile.mkdtemp()) / "wl.json"
+        self.wl.write_text(json.dumps(
+            {"items": [], "favorites": ["AK-47 | 红线"]}), encoding="utf-8")
+        config.WATCHLIST_PATH = self.wl
+        with store.connect() as conn:
+            store.upsert_items(conn, [
+                {"market_hash_name": "AK-47 | Redline (Field-Tested)",
+                 "cn_name": "AK-47 | 红线", "category": "步枪",
+                 "buff_goods_id": "12345", "watch": True},
+                {"market_hash_name": "M4A4 | Howl (Factory New)",
+                 "cn_name": "M4A4 | 咆哮", "category": "步枪",
+                 "buff_goods_id": "67890"},
+            ])
+            now = datetime.now(timezone.utc)
+            for i, (pid, price) in enumerate(
+                    [(1, 100), (2, 200)]):
+                for h in range(30):
+                    store.save_snapshot(conn, pid, src="buff",
+                                     sell_min=price + h * 0.5,
+                                     buy_max=price * 0.9,
+                                     sell_cnt=100 + i * 10,
+                                     buy_cnt=20 + i * 5,
+                                     ts=(now - timedelta(hours=30 - h)).isoformat())
+            self.picker = report._item_picker_section(conn)
+
+    def tearDown(self):
+        config.DB_PATH = self._old_db
+        config.WATCHLIST_PATH = self._old_wl
+
+    def test_section_renders(self):
+        self.assertIn("自选分析", self.picker)
+        self.assertIn("item-detail-", self.picker)     # 锚点存在
+
+    def test_favorite_block_rendered(self):
+        # favorites 里的 AK-47 | 红线（watch=true 也进收藏夹）
+        self.assertIn("<details open>", self.picker)
+        self.assertIn("AK-47 | 红线", self.picker)
+
+    def test_pool_rows_have_labels(self):
+        # 手机端红线：td 必带 data-label
+        tds = re.findall(r"<td\b[^>]*>", self.picker)
+        bare = [t for t in tds if 'data-label=' not in t]
+        self.assertEqual(bare, [])
+
+    def test_th_all_have_scope(self):
+        ths = re.findall(r"<th\b[^>]*>", self.picker)
+        bare = [t for t in ths if 'scope="col"' not in t]
+        self.assertEqual(bare, [])
+
+    def test_build_item_page(self):
+        with store.connect() as conn:
+            row = conn.execute(
+                "SELECT id FROM items WHERE cn_name = 'AK-47 | 红线'").fetchone()
+            page = report.build_item(conn, row["id"])
+        self.assertIn("深析页", page)
+        self.assertIn("K线判定", page)
