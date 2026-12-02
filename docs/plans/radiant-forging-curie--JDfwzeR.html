@@ -1,0 +1,57 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>radiant forging curie  JDfwzeR</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>radiant forging curie  JDfwzeR</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>cs-skin-monitor 数据层与采集层探索报告（只读，未修改任何文件）</h1>
+<p>探索时间：2026-12-02。范围：collector/（store/sources/rules/pump/cross_section/compare/labels/dataset/indicators/report/run）、schema.sql、migrations/、.github/workflows/、data/prices.db 实测。</p>
+<h2>1. price_snapshots 表：字段含义与写入源</h2>
+<p>文件：schema.sql:17-27、collector/store.py:116-128；实测 data/prices.db（3655 行，items 42 个）</p>
+<div class='tbl'><table><thead><tr><th scope="col">字段</th><th scope="col">含义</th><th scope="col">实测填充率</th><th scope="col">谁在写</th></tr></thead><tbody><tr><td data-label='字段'>sell_min</td><td data-label='含义'>在售最低价（元）</td><td data-label='实测填充率'>100%（3655/3655）</td><td data-label='谁在写'>buff（3532 行）+ steam（123 行，BUFF 转引的 steam_price_cny）</td></tr><tr><td data-label='字段'>buy_max</td><td data-label='含义'>求购最高价（元）</td><td data-label='实测填充率'>28.7%（1050/3655），且**全部集中在 2026-12-01 之后**</td><td data-label='谁在写'>仅 buff</td></tr><tr><td data-label='字段'>sell_cnt / buy_cnt</td><td data-label='含义'>在售/求购挂单数</td><td data-label='实测填充率'>28.8%（1051），同样只有 12-01 后</td><td data-label='谁在写'>仅 buff</td></tr><tr><td data-label='字段'>volume</td><td data-label='含义'>24h 成交量</td><td data-label='实测填充率'>**0%（全空）**</td><td data-label='谁在写'>只有 steam.py:63-67 采集它，但 workflow STEAM_LIMIT=0 从不采</td></tr><tr><td data-label='字段'>median</td><td data-label='含义'>Steam 中位价</td><td data-label='实测填充率'>**0%（全空）**</td><td data-label='谁在写'>同上；run.py:206 注释自认&quot;之前 median 就是这样被白采了几个月&quot;</td></tr></tbody></table></div>
+<p>关键事实：2025-12-01 ~ 2026-11-30 的历史是<b>周频 41 行/天、只有 sell_min</b>（来自 --backfill-history）；小时级采样 + buy_max/sell_cnt/buy_cnt 是 2026-12-01 才开始的。也就是说<b>挂单量数据只有 2 天历史</b>。</p>
+<h2>2. BUFF 采集：拿到了什么、落库了什么</h2>
+<p>文件：collector/sources/buff.py:80-132（fetch_one）、run.py:203-218（on_item）</p>
+<li>fetch_one 返回：sell_min、buy_max、sell_cnt、buy_cnt、steam_price_cny（5 个字段全部进库或转存，无字段被静默丢弃；run.py:207-209 还有&quot;未知字段要吵&quot;的告警机制）。</li>
+<li>steam_price_cny 被单独转存为 src=&quot;steam&quot; 的快照（run.py:216-218）——这是 Steam 直连被风控后的间接 Steam 数据通路，下游 #arb/挂刀/K线自动吃到。</li>
+<li><b>真正被丢掉的不是 info 接口字段，而是历史接口字段</b>：fetch_price_history（buff.py:162-193）只解析 <code>sell_min_price_history</code> 一条线。如果 BUFF price_history/v2 还返回 buy_max_price_history 之类的线，历史 buy_max 是可以回补的——目前没做（见第 4 条根因）。</li>
+<h2>3. signals 表结构与冷却去重</h2>
+<p>文件：schema.sql:45-57、collector/rules.py:168-182、config.py:153</p>
+<li>结构：id / item_id / ts / rule / level(strong|notice|watch) / message / payload / notified。</li>
+<li>apply() 冷却：<b>config.COOLDOWN_HOURS 默认 6 小时</b>，按 (item_id, rule) 查 signals 最近一条时间，冷却期内不落库不推送（rules.py:175-179）。</li>
+<li>推送层第二道去重：notify.decide() 按 alert_log 表 18 小时（ALERT_DEDUPE_H）去重，且<b>只认推送成功（ok=1）</b>，失败的下轮重试（store.py:421-435）。</li>
+<li>实测：32 条信号全部产生于 2026-12-02T04:55:13 同一时刻，规则只有 arb_spread(28)、pump_early(3)、pump_accel(1)。<b>drop_24h/squeeze/zscore/supply_shrink/position_* 等规则从未在生产库触发过</b>（要么阈值未达，要么数据不足）。</li>
+<h2>4. labels 表为什么是空的（实测 labels=0）</h2>
+<p>文件：collector/forecast/labels.py:78-122、migrations/002_forecast.sql:32-41</p>
+<li>出场价逻辑：进场价 = sell_min(t0)，<b>出场价硬编码用 buy_max(t0+N)</b>（_exit_row 只认 r[&quot;buy_max&quot;]，labels.py:87-88），扣费后 net_proceeds。<b>没有 sell_min 侧替代口径</b>——设计上刻意如此（卖在最低在售价是幻觉）。</li>
+<li>根因（两层）：</li>
+<p>1. buy_max 历史缺失：历史锚点（2025-12~2026-11）没有 buy_max 全部跳过；12-01 之后才有 buy_max，但 14 天 horizon 的第一个完整窗口要到 12-15 之后才能闭合。</p>
+<p>2. BUFF 历史接口只回补了 sell_min 一条线（第 2 条），buy_max 历史无法回补。</p>
+<li>连锁后果（实测全为 0 行）：labels=0 → forecasts=0 → bucket_stats=0 → ev/统计预测模块空转（README:1009-1012 承认要等 84 天/6 个独立锚点）。</li>
+<li>注意 data/dataset_quality.json（11-30 快照）里曾有 72 条标签（3 锚点×24 标的），那是早期/自测数据；当前生产库已归零。</li>
+<h2>5. 采集健康度</h2>
+<p>文件：schema.sql:33-42、store.py:163-169、run.py:fault_signals、config.py:137</p>
+<li>source_health 每轮采集写一行（ts/src/ok_cnt/fail_cnt/http_code/elapsed_ms/msg）；实测 39 行，buff 为主（ok=41 fail=0，偶发 429：Gamma Case、Shattered Web Case）。</li>
+<li>fault_signals() 推三类故障：Cookie 失效（Login Required）、连续失败、库体积 &gt; DB_WARN_MB=40MB；走 notify 推送。</li>
+<li>看板新鲜度：STALE_HOURS=3，last_ok_fetch() 取 source_health 最近成功时间。</li>
+<h2>6. micro.py 不存在——拉高/囤积在 pump.py</h2>
+<li>用户提到的 collector/micro.py 实际是 <b>collector/pump.py</b>（detect_pump/detect_hoard），由 rules.py:186-251 micro_signals() 调用。</li>
+<li>输入：price_snapshots 3 天历史四元组 (ts, sell_min|buy_max, sell_cnt, buy_cnt)；输出：pump_early/accel/overheat + hoard_suspect/strong 信号（阈值 env 可覆盖）。</li>
+<li>cross_section.py：输入全池同一 asof 时点的 dataset.features（60 日分位 value、板块相对 peer、买盘压力 demand、挂单收缩 supply、跨平台折价 basis、摩擦 friction 六信号，等权）；输出 rank 排序 + degenerate（无区分力信号退出加权）。被 report 看板、notify 日报 top3、ev 使用。</li>
+<h2>7. compare.py 在两源下的实际行为</h2>
+<p>文件：collector/compare.py:40-132</p>
+<li>quotes() 取各平台最近一条 sell_min/buy_max；cross_platform() 要求 <b>≥2 个有费率定义的平台</b>，否则返回 None。</li>
+<li>当前实际只有 buff + steam（BUFF 转引）两个源 → 跨平台价差<b>能算</b>（实测 28 条 arb_spread 信号就是这么来的），但 steam 侧是 BUFF 转引参考价（分钟级差异，非 steamcommunity 实时价）。</li>
+<li>uu 源未启用（item_ids 表 0 行、uu_template_id 0 个）；c5 凭据已配但套餐未生效（workflow 注释）；manual 源存在但 manual_quotes.json 未填。</li>
+<h2>8. 数据库体积与维护</h2>
+<li>data/prices.db = 684KB（0.65MB），selftest.db 5.4MB 是本地自测产物（不入库）。</li>
+<li>store.prune_snapshots()（store.py:384-406）：<b>全项目唯一会删数据的函数，默认 dry_run=True</b>；KEEP_DAYS_DEFAULT=400 天；只有 --maintain --prune-days 显式调用才真删。collect.yml 每轮跑 --maintain（只体检报数不删）。</li>
+<li>增长估算（config.py:135 注释）：40 标的每小时约 170KB，一年约 60MB；40MB 报警线 ≈ 提前 5 个月预警 GitHub 100MB push 限制。</li>
+<h2>9. workflows（实际 5 个，调度型 3 个）</h2>
+<li>collect.yml：cron <code>7 * * * *</code>（每小时，刻意避开整点）；步骤 = buff_goods_id 就绪检查 → --fetch（STEAM_LIMIT=0，Steam 改本地家宽补采）→ --maintain 体检 → 回写 data/docs → Pages 部署。</li>
+<li>watch.yml：cron <code>*/30 * * * *</code>（每 30 分钟），只采 watch=true 标的（<b>当前仅 1 个</b>：科林斯遗产），跑完整规则链含拉高/囤积。</li>
+<li>weekly-uu.yml：cron 每周一 02:23 UTC，悠悠周度校准 5 标的（接口限 1 次/300s，只做校准不做预警）。</li>
+<li>alert-test.yml / buff-check.yml：workflow_dispatch 手动自检（推送链路 / BUFF 探测）。</li>
+<h2>10. 「数据已采但未被利用」清单（升级规划依据）</h2>
+<div class='tbl'><table><thead><tr><th scope="col">#</th><th scope="col">数据/功能</th><th scope="col">现状</th><th scope="col">未被利用的点</th></tr></thead><tbody><tr><td data-label='#'>1</td><td data-label='数据/功能'>volume 字段</td><td data-label='现状'>Steam 源采集（steam.py:67），但库中 0%</td><td data-label='未被利用的点'>indicators.compute:82 把它计入流动性评分（20/100 分权重），永远拿 0 分 → 流动性评分实际只有 80 分封顶</td></tr><tr><td data-label='#'>2</td><td data-label='数据/功能'>median 字段</td><td data-label='现状'>Steam 源采集，库中 0%</td><td data-label='未被利用的点'>无任何分析消费；run.py:206 注释承认曾&quot;白采几个月&quot;；STEAM_LIMIT=0 后连采集都没有</td></tr><tr><td data-label='#'>3</td><td data-label='数据/功能'>buy_max 历史</td><td data-label='现状'>只有 12-01 后 2 天</td><td data-label='未被利用的点'>labels 出场价唯一口径 → labels/forecasts/bucket_stats/ev 全链路空转（见第 4 条）</td></tr><tr><td data-label='#'>4</td><td data-label='数据/功能'>BUFF 历史接口的买盘线</td><td data-label='现状'>fetch_price_history 只解析 sell_min_price_history 一条线（buff.py:189）</td><td data-label='未被利用的点'>若接口返回 buy_max_price_history，可回补历史 buy_max，labels 立刻有历史样本</td></tr><tr><td data-label='#'>5</td><td data-label='数据/功能'>sell_cnt/buy_cnt 历史</td><td data-label='现状'>只有 12-01 后</td><td data-label='未被利用的点'>一年历史无挂单量 → supply/demand 信号、横截面 supply/demand 信号只能从 12-01 起算，60 日分位等长窗口特征被截断</td></tr><tr><td data-label='#'>6</td><td data-label='数据/功能'>events 表</td><td data-label='现状'>0 行</td><td data-label='未被利用的点'>report 事件日历章节（report.py:753）无数据可展示；README 下一步 #3</td></tr><tr><td data-label='#'>7</td><td data-label='数据/功能'>rent_quotes 表</td><td data-label='现状'>0 行</td><td data-label='未被利用的点'>租赁底仓章节（report.py:702）无数据；README 下一步 #2（租赁年化）</td></tr><tr><td data-label='#'>8</td><td data-label='数据/功能'>item_ids 表</td><td data-label='现状'>0 行</td><td data-label='未被利用的点'>uu 采集永远跳过（uu.py:178-180）；uu_template_id 在 watchlist 里也是 0 个</td></tr><tr><td data-label='#'>9</td><td data-label='数据/功能'>positions 表</td><td data-label='现状'>0 行（realized_trades 1 条手工）</td><td data-label='未被利用的点'>position_stop/profit_take/lock_expiring 三条持仓规则从未在生产触发；持仓账本章节空</td></tr><tr><td data-label='#'>10</td><td data-label='数据/功能'>watch 高频通道</td><td data-label='现状'>watch=true 仅 1 个标的</td><td data-label='未被利用的点'>watch.yml 每 30 分钟一轮几乎闲置；拉高/囤积小时级信号实际只有 1 个标的在盯</td></tr><tr><td data-label='#'>11</td><td data-label='数据/功能'>signals.notified 列</td><td data-label='现状'>存在但无更新逻辑</td><td data-label='未被利用的点'>save_signal 默认写 0，notify 去重实际走 alert_log 表；notified 是遗留字段</td></tr><tr><td data-label='#'>12</td><td data-label='数据/功能'>steam 直采</td><td data-label='现状'>STEAM_LIMIT=0（Actions IP 被风控）</td><td data-label='未被利用的点'>volume/median 无落地通路；README 记录了解锁路径（本地家宽 --fetch --sources steam）</td></tr></tbody></table></div>
+<h2>升级建议（按性价比）</h2>
+<p>1. <b>回补 buy_max 历史</b>：解析 BUFF price_history 的买盘线（若存在）→ labels 有历史样本，ev/预测链路解冻。成本最低、收益最大。</p>
+<p>2. <b>本地家宽跑 Steam 补采</b>（volume/median 落地）→ 流动性评分 100 分制完整；README 已记录路径。</p>
+<p>3. <b>扩充 watch 名单</b>：拉高/囤积监测只盯 1 个标的，与模块设计（小时级微观结构）不匹配。</p>
+<p>4. <b>events.json 人工维护</b>：事件日历代码就绪（eventcal.py + report 章节），只差数据。</p>
+<p>5. <b>悠悠 item_ids 回填</b>：resolve_buff_ids 同款脚本即可解锁 uu 周度校准。</p>
+<p>6. <b>labels 出场价替代口径（远期）</b>：若 buy_max 长期稀疏，可评估 sell_min(t0+N)×(1−滑点) 的保守口径作为第二套标签（当前代码刻意不做，避免回测虚高）。</p></div></body></html>
