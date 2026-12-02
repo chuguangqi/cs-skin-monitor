@@ -349,14 +349,25 @@ FEE_C5_CAP=100
 
 ---
 
-### Steam 侧采集现状（2026-12-01 实测，如实记录）
+### Steam 侧数据：BUFF 转引参考价（2026-12-02 上线，间接通路）
 
-Steam 采集在两条网络路径上都被阻断，配了也白配：
+Steam 直连两条路都被阻断（Actions 出口 2/2 全 429；本地出口走代理 502），
+但 **BUFF 的 info 接口自带 Steam 参考价**（`goods_info.steam_price_cny`，
+人民币口径、Steam CN 市场价）。所以 buff 采集时顺带把 Steam 参考价落成
+`src='steam'` 快照——下游 #arb 比价、挂刀信号、Steam 侧 K 线**零改动**
+自动吃到 Steam 数据。实测：科林斯遗产 Steam 参考价 ¥9.73（BUFF ¥6.50，
+Steam 贵 50%——挂刀视角的典型价差结构）。
 
-| 路径 | 结果 | 原因 |
-|---|---|---|
-| GitHub Actions（数据中心出口） | 2/2 全 429 | Steam 市场风控整段拒绝数据中心 IP（2026-11-30 起，2026-12-01 复探确认未变） |
-| 本地机器（家宽出口） | 10/10 全失败 | 本机出口走代理，steamcommunity.com 隧道 502 |
+**如实说明**：这是 BUFF 视角转引的参考价（分钟级差异），不是
+steamcommunity.com 的实时价；它随 BUFF 采集节奏（全池 1 小时/watch 30
+分钟）更新。Steam 直连若未来开通（Watt Toolkit 电脑补采），实时价与
+参考价并存于同一 src，按时间戳各自生效。
+
+| 路径 | 状态 |
+|---|---|
+| BUFF 转引 Steam 参考价 | ✅ 已上线（每轮 buff 采集顺带落 steam 快照） |
+| GitHub Actions 直连 Steam | 2/2 全 429（风控未变） |
+| 本地直连 Steam | 走代理 502（要 Watt Toolkit 电脑补采） |
 
 所以 collect.yml 的 `STEAM_LIMIT` 保持 0（每小时省 63 秒白等），熔断逻辑仍在——
 哪天出口变了把数值改回即可。**当前影响**：compare.quotes 只有 BUFF 一家报价，
