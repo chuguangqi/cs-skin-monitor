@@ -1204,7 +1204,9 @@ def build(conn) -> str:
         jumps.append(("#ev", "期望值"))
     jumps.append(("#positions", "持仓账本"))
     jumps.append(("#picker", "自选分析"))
-    jumps.append(("<a href='../plans/' target='_blank'>规划文档</a>", "规划文档"))
+    # 规划文档外链：href 是纯 URL（渲染时直接进 href="..."），
+    # 与锚点条目（#picker 等）同列表混排，样式一致
+    jumps.append(("../plans/", "规划文档"))
     # 租赁节常驻（年化口径不依赖数据），锚点永远有效
     jumps.append(("#rental", "租赁"))
     # 微观监测与预测两节常驻（口径说明不依赖数据）
@@ -1232,158 +1234,7 @@ def build(conn) -> str:
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png">
 <title>CS 饰品监控</title>
-<style>
-  :root {{ --bg:#f6f7f9; --card:#fff; --line:#e5e7eb; --txt:#1f2328; --muted:#6b7280;
-           --up:#d9480f; --down:#2f9e44; --accent:#1c7ed6; }}
-  * {{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }}
-  html {{ -webkit-text-size-adjust:100%; }}
-  body {{ margin:0; padding:0 16px 28px; background:var(--bg); color:var(--txt);
-          font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-          padding-left:max(16px,env(safe-area-inset-left));
-          padding-right:max(16px,env(safe-area-inset-right)); }}
-  .wrap {{ max-width:1080px; margin:0 auto;
-           padding-bottom:calc(26px + env(safe-area-inset-bottom)); }}
-  /* viewport-fit=cover 让页面铺到刘海和 Home 指示条下面，
-     好处是背景满屏，代价是内容会被盖住。所以上下都要补安全区：
-     .top 自己补上内边距（它的背景要盖住刘海区），.wrap 补下边距。 */
-  .top {{ position:sticky; top:0; z-index:9; display:flex; align-items:baseline;
-          justify-content:space-between; gap:10px; flex-wrap:wrap;
-          padding:10px 0 8px; margin:0 -16px 12px; padding-left:16px; padding-right:16px;
-          padding-top:calc(10px + env(safe-area-inset-top));
-          background:rgba(246,247,249,.95); backdrop-filter:blur(8px);
-          border-bottom:1px solid var(--line); }}
-  .top h1 {{ font-size:16px; margin:0; }}
-  .top .stamp {{ color:var(--muted); font-size:12px; }}
-  /* 页内跳转。页面长到要滑七八屏，光有 id 没有入口，锚点等于不存在。
-     窄屏横滑一排 chip，宽屏自动换行——都不占额外高度。 */
-  .jump {{ display:flex; gap:6px; overflow-x:auto; margin:-4px 0 12px;
-           padding-bottom:2px; -webkit-overflow-scrolling:touch;
-           scrollbar-width:none; }}
-  .jump::-webkit-scrollbar {{ display:none; }}
-  .jump a {{ flex:0 0 auto; font-size:12px; line-height:1;
-             padding:7px 11px; border-radius:999px; text-decoration:none;
-             color:var(--accent); background:var(--card);
-             border:1px solid var(--line); }}
-  .jump a:active {{ background:#e7f0fb; }}
-  .lead {{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }}
-  .lead .box {{ background:var(--card); border:1px solid var(--line); border-radius:10px;
-                padding:9px 11px; min-width:0; }}
-  .lead .k {{ color:var(--muted); font-size:11px; }}
-  .lead .v {{ font-size:15px; font-weight:600; margin-top:2px; line-height:1.35;
-              overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
-  .lead .s {{ color:var(--muted); font-size:11px; margin-top:1px; }}
-  .cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr));
-            gap:9px; margin-bottom:16px; }}
-  .card {{ background:var(--card); border:1px solid var(--line); border-radius:10px;
-           padding:10px 13px; }}
-  .card .k {{ color:var(--muted); font-size:11px; }}
-  .card .v {{ font-size:19px; font-weight:600; margin-top:2px; }}
-  /* 宽屏也有溢出的可能（700~760px 这一档，九列挤不下）。
-     与其调字号去凑，不如让表格自己能横滑——不影响卡片布局下的窄屏。 */
-  .tw {{ overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:10px; }}
-  table {{ width:100%; border-collapse:collapse; background:var(--card);
-           border:1px solid var(--line); border-radius:10px; overflow:hidden; }}
-  th {{ text-align:left; font-weight:500; color:var(--muted); font-size:12px;
-        padding:10px 12px; border-bottom:1px solid var(--line); background:#fafbfc; }}
-  td {{ padding:10px 12px; border-bottom:1px solid var(--line); }}
-  tr:last-child td {{ border-bottom:0; }}
-  .name {{ font-weight:500; }}
-  .name .sub {{ display:block; color:var(--muted); font-size:11px; font-weight:400; }}
-  .num {{ font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }}
-  .up {{ color:var(--up); }} .down {{ color:var(--down); }} .flat {{ color:var(--muted); }}
-  .zhi {{ font-weight:700; color:#5f3dc4; }}
-  .ok {{ color:#2f9e44; font-weight:700; }}
-  .muted {{ color:var(--muted); }}
-  h2 {{ font-size:14px; margin:22px 0 8px; scroll-margin-top:56px; }}
-  h2 .n {{ font-weight:400; color:var(--muted); font-size:12px; }}
-  ul.sig {{ list-style:none; padding:0; margin:0; background:var(--card);
-            border:1px solid var(--line); border-radius:10px; }}
-  ul.sig li {{ padding:9px 12px; border-bottom:1px solid var(--line); }}
-  ul.sig li:last-child {{ border-bottom:0; }}
-  .lv {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px;
-         margin-right:6px; color:#fff; vertical-align:1px; }}
-  .lv.strong {{ background:#d9480f; }} .lv.notice {{ background:#f59f00; }}
-  .lv.watch {{ background:#4dabf7; }}
-  .stime {{ color:var(--muted); font-size:11px; margin-right:8px; }}
-  footer {{ color:var(--muted); font-size:11px; margin-top:20px; line-height:1.7; }}
-  footer summary {{ cursor:pointer; font-size:12px; color:var(--txt); padding:6px 0; }}
-  footer .body {{ padding-top:4px; }}
-  .banner {{ padding:9px 12px; border-radius:8px; font-size:12px; margin-bottom:12px;
-             line-height:1.6; }}
-  .banner.warn {{ background:#fff4e6; border:1px solid #ffd8a8; color:#a8560b; }}
-  .banner.bad {{ background:#fff5f5; border:1px solid #ffc9c9; color:#c92a2a; }}
-  /* 横幅里会写命令和字段名（buff_goods_id / resolve_buff_ids.py）。
-     390px 宽下长串会把行撑破。用 overflow-wrap:anywhere 而不是 break-all：
-     后者会把 BUFF_COOKIE 这类单词从中间腰斩（实测断成 BUFF_CO + OKIE），
-     前者优先在空格断行，只有真放不下才强制断。 */
-  code {{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-          font-size:.92em; background:rgba(0,0,0,.055); padding:1px 4px;
-          border-radius:3px; overflow-wrap:anywhere; word-break:break-word; }}
-  .arb-ok {{ color:var(--accent); font-weight:600; }}
-  .arb-bad {{ color:var(--muted); }}
-  .arb-yes {{ background:#f1f8ff; }}
-  .rk-score {{ font-weight:600; color:var(--accent); }}
-  .rkno {{ display:none; color:var(--accent); font-weight:600; margin-right:4px; }}
-  .rk-top {{ background:#f8fbff; }}
-  .tag.warn {{ background:#fff4e6; color:#a8560b; }}
-  /* 「翻得过」用冷色，跟红色系的告警区分开：它不是警示，是一个通过的门槛 */
-  .tag.ok {{ background:#e3fafc; color:#0b7285; }}
-  .route {{ font-size:12px; white-space:nowrap; }}
-  .route .arrow {{ color:var(--muted); margin:0 5px; }}
-  .tag {{ display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px;
-          white-space:nowrap; }}
-  .tag.yes {{ background:#d0ebff; color:#1864ab; }}
-  .tag.stale {{ background:#f1f3f5; color:#868e96; }}
-  .tag.no {{ background:transparent; color:var(--muted); }}
-  .hint {{ color:var(--muted); font-size:11px; margin:8px 0 0; line-height:1.7; }}
-  .empty {{ padding:14px; background:var(--card); border:1px solid var(--line);
-            border-radius:10px; margin:0; }}
-  .mono {{ font-variant-numeric:tabular-nums; }}
-
-  /* ---- 窄屏：表格改成卡片流。七列横滑在手机上等于没有 ---- */
-  @media (max-width:680px) {{
-    body {{ font-size:15px; padding-left:max(12px,env(safe-area-inset-left));
-            padding-right:max(12px,env(safe-area-inset-right)); }}
-    .top {{ margin:0 -12px 10px; padding-left:12px; padding-right:12px; }}
-    .top h1 {{ font-size:15px; }}
-    .lead {{ gap:6px; }}
-    .lead .box {{ padding:8px 9px; }}
-    .lead .v {{ font-size:13px; }}
-    .lead .k, .lead .s {{ font-size:10px; }}
-    .cards {{ grid-template-columns:repeat(4,1fr); gap:7px; }}
-    .card {{ padding:9px 12px; }}
-    .card .v {{ font-size:16px; }}
-    .card .k {{ font-size:10px; }}
-    table, thead, tbody, tr, td, th {{ display:block; }}
-    thead {{ display:none; }}
-    .tw {{ overflow:visible; border-radius:0; }}
-    table {{ border:0; background:transparent; border-radius:0; overflow:visible; }}
-    tr {{ background:var(--card); border:1px solid var(--line); border-radius:12px;
-          margin-bottom:9px; padding:2px 0; overflow:hidden; }}
-    td {{ display:flex; justify-content:space-between; align-items:baseline;
-          gap:10px; border:0; padding:4px 13px; }}
-    td::before {{ content:attr(data-label); color:var(--muted); font-size:12px;
-                  flex:0 0 auto; }}
-    /* 首列（标的）本身当卡片标题用，不需要再顶一个字段名 */
-    td[data-label=""]::before {{ display:none; }}
-    td.name {{ display:block; font-size:16px; font-weight:600;
-               padding:9px 13px 7px; margin-bottom:3px; }}
-    td.name .sub {{ font-size:11px; }}
-    /* 走势图自己占一行，不然和字段名挤在一行只剩一百多像素 */
-    td.spark {{ display:block; padding:0 13px 10px; }}
-    td.spark::before {{ display:none; }}
-    td.spark svg {{ width:100%; height:42px; display:block; }}
-    /* 路线一行放不下，让标签独占一行，箭头才不会落在换行处 */
-    .route {{ white-space:normal; }}
-    td.route {{ display:block; }}
-    td.route::before {{ display:block; margin-bottom:1px; }}
-    td.rk-n {{ display:none; }}
-    .rkno {{ display:inline; font-size:13px; }}
-    ul.sig li {{ padding:10px 13px; }}
-    .hint {{ font-size:12px; }}
-    .banner {{ font-size:12.5px; }}
-  }}
-</style></head><body><div class="wrap">
+<link rel="stylesheet" href="style.css"></head><body><div class="wrap">
   <div class="top">
     <h1>CS 饰品价格监控</h1>
     <div class="stamp">页面 {now} · 数据 {_esc(fresh["text"])}</div>
