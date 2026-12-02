@@ -1,0 +1,181 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>cosmic forging tesla IHlpOOF6</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>cosmic forging tesla IHlpOOF6</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>CS 饰品「14 天上涨判断 + 盈利决策」扩展方案</h1>
+<p>目标：把项目重心从「挂刀套利」转到「BUFF / 悠悠国内平台的上涨判断与盈利」，新增预测、租赁、事件、EV 排序四个模块。</p>
+<p>---</p>
+<h2>一、先纠正三个前提（已实测，不是推测）</h2>
+<div class='tbl'><table><thead><tr><th scope="col">事实</th><th scope="col">证据</th><th scope="col">后果</th></tr></thead><tbody><tr><td data-label='事实'>**真实数据为 0 条**</td><td data-label='证据'>`data/prices.db` → `price_snapshots` 0 行；18744 条全在 `selftest.db`（合成）</td><td data-label='后果'>任何「回测」现在都没有数据基础，必须先让数据真正流起来</td></tr><tr><td data-label='事实'>**国内平台买入后必须 7×24 小时冷却才能再卖**</td><td data-label='证据'>BUFF 官方公告：「再次出售还是需要等待 7 天冷却」，2025 起改为精确 7×24h 计时</td><td data-label='后果'>7 天预测即使对了也卖不掉。**14 天是数学下限，不是偏好**</td></tr><tr><td data-label='事实'>**回测当前必然前视**</td><td data-label='证据'>`collector/indicators.py:46` 写死 `datetime.now()`</td><td data-label='后果'>不改这一行，写出来的回测全是假的</td></tr></tbody></table></div>
+<p>---</p>
+<h2>二、核心判断：先做「横截面相对定价」，再做「时间序列预测」</h2>
+<p>这是我建议的下一步，也是本方案与「直接上模型」最大的分歧。</p>
+<p><b>为什么不能直接做 14 天预测？</b> 算一下就清楚：</p>
+<li>14 天窗口、不重叠采样、40 标的 → 90 天只有 <code>floor(90/14) × 40 = 240</code> 个原始样本</li>
+<li>但 CS 饰品共享极强的市场因子（箱子/刀/印花同涨同跌），有效样本 ≈ <code>N/(1+(N−1)ρ)</code>。取 ρ=0.5 → 90 天只有 <b>约 12 个有效独立样本</b></li>
+<li>梯度提升树浅层模型约需 2000–4000 个独立样本 → <b>需要 6–10 年数据</b>。而 CS2 的行情 regime（大行动、箱子轮换、Valve 政策）6–12 个月就换一次</li>
+<p><b>结论：ML 路径在 40 标的规模下数学上不成立。</b> 不是「以后再说」，是这条路走不通。</p>
+<p><b>替代路径分两步，第一步立刻能用：</b></p>
+<h3>第一步：横截面相对定价（7 天数据即可用）</h3>
+<p>不问「明天涨不涨」，问「今天这 40 个里，哪个相对最便宜」。这是可验证的状态描述，不是预测：</p>
+<li>自身估值分位：当前价在自身 60 天分布的百分位</li>
+<li>板块内相对估值：同 <code>category</code> 内 z-score 排序</li>
+<li>供需紧张度：<code>buy_cnt / sell_cnt</code>（求购量÷在售量，&gt;0.6 偏紧）</li>
+<li>挂单可消耗天数：<code>sell_cnt / daily_volume</code>（&lt;3 天说明筹码薄，一点买盘就拉起来）</li>
+<li>深度失衡：<code>buy_max</code> 与 <code>sell_min</code> 的相对价差</li>
+<p>输出一个 0–100 的<b>相对定价分</b>，附四项分项与理由。这套东西<b>不需要历史数据</b>，采集跑通 7 天就有。</p>
+<h3>第二步：14 天概率（数据攒够 84 天后）</h3>
+<p>用<b>条件概率 + 贝叶斯收缩</b>，不用 ML：</p>
+<pre>
+状态 = 动量_14d(三档) × 在售量分位(三档)     ← 只允许 2 个维度，共 9 格
+shrunk_ret = (n·x̄ + k·μ_pool) / (n + k)      ← k = 20，防小样本吹牛
+</pre>
+<li>维度上限 2 个。3 维 × 3 档 = 27 格，240 样本下每格 9 个，必然过拟合</li>
+<li>分位边界必须用<b>扩张窗口</b>（只用 t 之前的数据算），否则前视</li>
+<li>样本 <code>&lt; 15</code> 的格子在看板置灰、不出信号</li>
+<p><b>标签必须用超额收益，不能用绝对收益</b>：</p>
+<pre>
+ret_net   = buy_max(t+14) × (1 − 1.5%) / sell_min(t) − 1     ← 出场砸买盘，不幻想卖在最低价
+label     = ret_net − median(池内全部标的 ret_net)             ← 剥掉市场 beta
+</pre>
+<p>&gt; 用 <code>sell_min</code> 当出场价是最典型的「回测漂亮实盘亏钱」——它把所有回归交易都算成盈利。你是卖家，只能吃 <code>buy_max</code>。</p>
+<p>---</p>
+<h2>三、分期路线</h2>
+<h3>P0 · 数据地基（约 1 周）— 最高优先级</h3>
+<p><b>这一步不做，后面全是空转。</b></p>
+<div class='tbl'><table><thead><tr><th scope="col">任务</th><th scope="col">文件</th></tr></thead><tbody><tr><td data-label='任务'>迁移守卫 `_migrations(version, applied_at)`，`init_db` 改为按版本增量执行</td><td data-label='文件'>`collector/store.py:35-37`、`schema.sql`</td></tr><tr><td data-label='任务'>`compute(conn, item_id, src, asof=None)` 参数化，`_pts(days=)` 同步</td><td data-label='文件'>`collector/indicators.py:11,40,46`</td></tr><tr><td data-label='任务'>去掉入口白名单，改为 per-source 直传（现在 `median` 采了但被丢）</td><td data-label='文件'>`collector/run.py:46-52`</td></tr><tr><td data-label='任务'>新建 7 张表（见第四节）</td><td data-label='文件'>`collector/migrations/002_forecast.sql`</td></tr><tr><td data-label='任务'>`labels` 每日生成（右删失：未满 14 天的样本跳过）</td><td data-label='文件'>`collector/forecast/labels.py`</td></tr><tr><td data-label='任务'>BUFF Cookie + `goods_id` 批量回填（脚本已存在）</td><td data-label='文件'>`scripts/resolve_buff_ids.py`</td></tr><tr><td data-label='任务'>悠悠签名探测脚本</td><td data-label='文件'>`scripts/probe_uu_sign.py`</td></tr></tbody></table></div>
+<p><b>Actions 分钟数必须先算清</b>（免费私有库 2000 分钟/月）：</p>
+<pre>
+40 标的 × Steam 3.1s/个 = 124s
+40 标的 × BUFF  1.5s/个 =  60s
+单次 ≈ 3 分钟；每 30 分钟一轮 = 1440 轮/月 × 3 = 4320 分钟 → 超 2 倍
+</pre>
+<p><b>改法</b>：主 workflow 降到<b>每小时一轮</b>，且 Steam 只采 15 个核心（BUFF 全采 40 个）：</p>
+<pre>
+BUFF 40×1.5s = 60s + Steam 15×3.1s = 47s ≈ 110s
+720 轮/月 × 1.9 分钟 ≈ 1370 分钟  ✅ 留 30% 余量
+</pre>
+<p><b>悠悠只能做周度校准，不能进预警链路</b>（这条是算术，不是取舍）：1 次/300s，40 标的轮一圈 200 分钟，而单 job <code>timeout-minutes: 15</code> 只够 3 个。独立 <code>weekly.yml</code> 采 Top 5 标的价格 + 租金，用于校准价差与租金年化——租金变化慢，周频足够。</p>
+<p><b>验收（机器可判）</b>：</p>
+<li><code>git log</code> 里 65 个旧测试全绿，且<b>旧断言一行未改</b></li>
+<li>连续 7 天真实数据，每标的每日 ≥ 23 条（每小时一条），SQL 可查</li>
+<li><code>SELECT COUNT(*) FROM labels</code> = 标的数 × 天数 − 右删失数</li>
+<li>注入 t 之后的数据跑 as-of 计算，结果不变（无前视）</li>
+<p>---</p>
+<h3>P1 · 横截面相对定价（约 1–2 周）— 最快产生价值</h3>
+<div class='tbl'><table><thead><tr><th scope="col">模块</th><th scope="col">内容</th></tr></thead><tbody><tr><td data-label='模块'>`collector/forecast/valuation.py`</td><td data-label='内容'>估值分位、板块内相对估值、供需比、挂单可消耗天数、深度失衡 → 综合 0–100 分</td></tr><tr><td data-label='模块'>`collector/forecast/ev.py`</td><td data-label='内容'>EV 排序（三种玩法同一把尺子，公式见下）</td></tr><tr><td data-label='模块'>看板新增</td><td data-label='内容'>「今日候选」区块：Top 10 + 每项分项得分 + 一句话理由；「该不该动手」的红绿灯</td></tr></tbody></table></div>
+<p><b>EV 统一公式（按 bps/天，才能跨玩法比较）</b>：</p>
+<pre>
+Score_bps = 10000 × E[净利] / (P_entry × 持有天数)
+
+波段(d=14): E[净利] = P_exit·buy_max(t+14)·(1−f_sell) − sell_min(t)
+租赁(d=1):  E[净利] = 日租 × 出租率 × (1−抽成) − 日贬值
+事件(d=距事件): 同波段，d 换成剩余天数
+
+出手门槛：Score_bps &gt; 4.1（≈15%/年）且 置信下界 &gt; 0
+</pre>
+<p><b>为什么是 4.1 bps/天</b>：年化 15% 是「值得动手」的下限。低于这条线，一次 −12% 的黑天鹅要 4 次 2% 才回本，而 14 天窗口一年只有 26 次出手机会。</p>
+<p><b>验收</b>：</p>
+<li>40 标的全部算出相对定价分，无 NaN</li>
+<li>分项与总分方向自洽（单测：把某标的在售量砍半，供需分必须上升）</li>
+<li>看板截图核验：候选卡片、理由、红绿灯均正常渲染</li>
+<p>---</p>
+<h3>P2 · 14 天概率（第 12 周后，数据够了才做）</h3>
+<div class='tbl'><table><thead><tr><th scope="col">模块</th><th scope="col">内容</th></tr></thead><tbody><tr><td data-label='模块'>`collector/forecast/buckets.py`</td><td data-label='内容'>2 维 × 3 档分桶 + k=20 收缩 + 扩张窗口分位</td></tr><tr><td data-label='模块'>`collector/forecast/backtest.py`</td><td data-label='内容'>walk-forward + 14 天不重叠 + 全成本</td></tr><tr><td data-label='模块'>`collector/forecast/predict.py`</td><td data-label='内容'>输出「历史同状态 n=41，胜率 58%，中位超额 +2.1%」</td></tr><tr><td data-label='模块'>看板新增</td><td data-label='内容'>「14 天预期」列 + 「信号历史命中率」区块</td></tr></tbody></table></div>
+<p><b>判定门槛（全满足才算有信号，任一不满足只观察不出手）</b>：</p>
+<pre>
+OOS 笔数 ≥ 30
+胜率 ≥ 55% 且 均值净收益 ≥ +2%
+超额 vs 池等权基准 ≥ +1%
+费×1.5 后仍 &gt; 0
+分桶单调（动量升 → 收益升）
+子区间符号一致
+</pre>
+<p><b>必计成本</b>：卖费 1.5%、价差滑点（<code>sell_min − buy_max</code> 实测值，通常 3–8%，是手续费 3–5 倍）、资金占用按天摊。</p>
+<p><b>验收</b>：</p>
+<li>回测报告自动生成，含 in-sample / out-of-sample 分离</li>
+<li>成本敏感性测试：费率 ×1.5、价差 ×2，结果是否翻负</li>
+<li>单测：篡改未来数据不改变历史预测值</li>
+<p>---</p>
+<h3>P3 · 租赁 + 事件（第 13 周起）</h3>
+<p><b>租赁真实年化</b>（不要相信网上喊的 40–60%）：</p>
+<pre>
+net_yr = 45%(毛年化) × 65%(出租率) × 85%(扣平台抽成) − 3%(磨损违约) − 10%(贬值) ≈ 11.9%
+</pre>
+<p>租赁的本质是<b>卖了一个 covered call</b>：收益封顶、下行全担、出租期间不能卖。所以它是「底仓」逻辑，不是「赚快钱」逻辑。真正的低风险组合是：<b>租售比高 + 价格处于历史低分位</b>，双保险。</p>
+<p><b>事件模块</b>：</p>
+<li>可自动：Valve 博客 RSS、BUFF 公告页、Liquipedia Major 赛程</li>
+<li>只能人工：公告 → 价格影响的映射，维护成 <code>events.json</code>（每年 20–50 条）</li>
+<li><b>自动化的边界：只自动「提醒」（T−30d / T−7d），不自动「预测影响」</b></li>
+<p>&gt; ⚠️ <b>「打新短线」这条路在你的约束下不可行</b>：新箱子上线当日买入 → 第 7 天才可卖 → 届时价格通常已从峰值跌 30–50%。可行的只有「事件前埋伏」，不是「事件后追」。</p>
+<p>---</p>
+<h2>四、表结构（只新建表，不动 <code>price_snapshots</code>）</h2>
+<p><code>PK(item_id, ts, src)</code> 有两个隐性天花板：同一时刻只能存一种报价（卖价/租价无法共存）、加字段要 ALTER。所以新语义全部进新表。</p>
+<pre>
+CREATE TABLE _migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+
+-- 替代 uu_template_id 死列（store.py:41 的 INSERT 根本不含该列）
+CREATE TABLE item_ids (
+  item_id INTEGER NOT NULL, platform TEXT NOT NULL,
+  platform_item_id TEXT NOT NULL, PRIMARY KEY (item_id, platform));
+
+-- 租金与卖价不同语义，必须分表
+CREATE TABLE rent_quotes (
+  item_id INTEGER NOT NULL, ts TEXT NOT NULL, platform TEXT NOT NULL,
+  daily_rent REAL, available_cnt INTEGER, rent_cnt INTEGER,
+  PRIMARY KEY (item_id, ts, platform));
+
+-- 标签：可重算，右删失跳过
+CREATE TABLE labels (
+  item_id INTEGER NOT NULL, asof_ts TEXT NOT NULL, horizon_days INTEGER NOT NULL,
+  entry_price REAL, exit_price REAL, ret_net REAL, ret_excess REAL,
+  PRIMARY KEY (item_id, asof_ts, horizon_days));
+
+-- 预测留痕：事后可审计「当时到底说了什么」
+CREATE TABLE forecasts (
+  item_id INTEGER NOT NULL, asof_ts TEXT NOT NULL, horizon_days INTEGER NOT NULL,
+  bucket_key TEXT, pred_ret REAL, win_rate REAL, n INTEGER, shrink REAL,
+  PRIMARY KEY (item_id, asof_ts, horizon_days));
+
+CREATE TABLE bucket_stats (
+  bucket_key TEXT NOT NULL, horizon_days INTEGER NOT NULL,
+  n INTEGER, mean REAL, win_rate REAL, computed_at TEXT,
+  PRIMARY KEY (bucket_key, horizon_days));
+
+CREATE TABLE events (
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, title TEXT,
+  expected_ts TEXT, window_start TEXT, source_url TEXT, manual INTEGER DEFAULT 1);
+</pre>
+<p><b>SQLite ALTER 的坑</b>：<code>ADD COLUMN</code> 不能带 UNIQUE/PK；<code>NOT NULL</code> 必须给默认值；改 PK 要 12 步重建表。所以除 <code>price_snapshots</code> 加一个 nullable 的 <code>median</code> 列外，其余全走新表。</p>
+<p>---</p>
+<h2>五、模块边界（不破坏现有代码）</h2>
+<pre>
+collector/forecast/{valuation,labels,buckets,backtest,predict,ev}.py   # 纯函数，只读 DB
+collector/sources/uu.py                                                # 独立，不复用 generic（签名不同）
+collector/migrations/002_forecast.sql
+scripts/probe_uu_sign.py
+</pre>
+<p>现有 65 个测试只依赖 <code>store/fees/compare/generic/rules</code>，新模块<b>只读 <code>price_snapshots</code></b>，天然隔离。新增 <code>uu_template_id</code> 支持时走 <code>item_ids</code> 表，不给 <code>items</code> 加列。</p>
+<p>---</p>
+<h2>六、悠悠接入（Phase 0 必须实测的部分）</h2>
+<p><b>已知（官方文档）</b>：<code>POST https://gw-openapi.youpin898.com/...</code>，<code>appKey</code> + <code>timestamp</code>（<code>yyyy-MM-dd HH:mm:ss</code>，GMT+8，误差容忍 10 分钟）放进 body，<code>sign</code> 放 URL 查询参数。</p>
+<p><b>待验证</b>：签名算法。候选两种，<code>probe_uu_sign.py</code> 对两种都试，用真实 key 打一次看哪个返回 <code>code == 0</code>：</p>
+<p>1. <code>md5(app_secret + 按 ASCII 排序的 &quot;k=v&amp;k=v&quot; + app_secret).upper()</code></p>
+<p>2. <code>SHA256withRSA(排序串, 私钥)</code> 后 Base64</p>
+<p>拿到 200 与 <code>code=0</code> 才算打通。<b>打不通就砍掉悠悠实时源，租赁模块退化为手工 JSON 输入，不阻塞主线。</b></p>
+<p>---</p>
+<h2>七、我明确建议不做的事</h2>
+<p>1. <b>不做 GBDT / LightGBM / LSTM</b> — 有效样本量不足，数学上不成立。要够需 6–10 年数据，而市场 6–12 个月换一次 regime。</p>
+<p>2. <b>不预测点位</b> — 只输出「历史同状态下的频率 + 样本数」。看板写「14 天超额 ≥ +3% 的历史频率 58%（n=41）」，不写「预计涨 3.2%」。前者能被证伪，后者只能自我安慰。</p>
+<p>3. <b>不做自动交易</b> — Steam/BUFF 用户协议禁止自动化交易，脚本 bug 一次可能损失一仓库。</p>
+<p>4. <b>不删暴跌标的</b> — 从池里踢掉跌的才算真幸存者偏差。</p>
+<p>5. <b>不做「打新短线」</b> — 7 天冷却直接杀死这条路。</p>
+<p>---</p>
+<h2>八、下一步执行顺序（第一批只做这些）</h2>
+<p>1. <code>collector/store.py</code> 加迁移守卫 + <code>collector/migrations/002_forecast.sql</code> 建 7 张表</p>
+<p>2. <code>collector/indicators.py</code> 加 <code>asof</code> 参数（为回测铺路，向后兼容）</p>
+<p>3. <code>collector/run.py</code> 白名单改直传，<code>median</code> 落库</p>
+<p>4. <code>collector/forecast/labels.py</code> 每日生成标签</p>
+<p>5. 改 <code>collect.yml</code>：每小时一轮、Steam 只采 15 个核心；新增 <code>weekly.yml</code> 采悠悠</p>
+<p>6. <code>scripts/probe_uu_sign.py</code> 验证签名</p>
+<p>7. 跑全量测试，确认 65 个旧用例未改断言仍全绿</p>
+<p>完成后：数据开始真正累积，7 天后可做 P1（相对定价），84 天后可做 P2（14 天概率）。</p>
+<p>---</p>
+<h2>九、关键文件清单</h2>
+<div class='tbl'><table><thead><tr><th scope="col">文件</th><th scope="col">改动性质</th></tr></thead><tbody><tr><td data-label='文件'>`collector/store.py`</td><td data-label='改动性质'>改：init_db 加迁移守卫</td></tr><tr><td data-label='文件'>`collector/indicators.py`</td><td data-label='改动性质'>改：`compute(..., asof=None)`</td></tr><tr><td data-label='文件'>`collector/run.py`</td><td data-label='改动性质'>改：白名单 → 直传</td></tr><tr><td data-label='文件'>`.github/workflows/collect.yml`</td><td data-label='改动性质'>改：频率 30min → 1h，Steam 抽样</td></tr><tr><td data-label='文件'>`collector/migrations/002_forecast.sql`</td><td data-label='改动性质'>新</td></tr><tr><td data-label='文件'>`collector/forecast/*.py`（6 个模块）</td><td data-label='改动性质'>新</td></tr><tr><td data-label='文件'>`collector/sources/uu.py`</td><td data-label='改动性质'>新</td></tr><tr><td data-label='文件'>`scripts/probe_uu_sign.py`</td><td data-label='改动性质'>新</td></tr><tr><td data-label='文件'>`collector/report.py`</td><td data-label='改动性质'>改：新增候选池 / 14 天预期 / 命中率 三个区块</td></tr><tr><td data-label='文件'>`schema.sql`</td><td data-label='改动性质'>改：`price_snapshots` 加 nullable `median` 列</td></tr></tbody></table></div></div></body></html>
