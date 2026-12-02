@@ -177,16 +177,19 @@ class TestSafeArea(_StaleDb):
         self.assertIn("viewport-fit=cover", self.html)
 
     def test_all_four_edges_padded(self):
+        # 样式外移到 docs/style.css（单一事实源）
+        css = Path(__file__).resolve().parents[1] / "docs" / "style.css"
+        css_txt = css.read_text(encoding="utf-8")
         for side in ("left", "right", "top", "bottom"):
-            self.assertIn(f"env(safe-area-inset-{side})", self.html,
+            self.assertIn(f"env(safe-area-inset-{side})", css_txt,
                           f"{side} 方向没补安全区")
 
     def test_sticky_header_pads_itself(self):
         """顶栏自己补 top：它是 sticky 且带背景，要让背景盖住刘海区。"""
-        # 正则匹配单个花括号：CSS 声明块是 .top { ... }，写成 \{\{ 会要求
-        # 字面双大括号，永远匹配不到（这本身就是一条被体检抓出来的测试缺陷）。
-        css = re.search(r"\.top \{(.*?)\}", self.html, re.S).group(1)
-        self.assertIn("safe-area-inset-top", css)
+        css = Path(__file__).resolve().parents[1] / "docs" / "style.css"
+        m = re.search(r"\.top \{(.*?)\}", css.read_text(encoding="utf-8"), re.S)
+        self.assertIsNotNone(m, ".top 规则在 style.css 里找不到")
+        self.assertIn("safe-area-inset-top", m.group(1))
 
 
 class TestFrictionCaveat(_StaleDb):
