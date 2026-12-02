@@ -1,0 +1,205 @@
+/* CS 饰品监控 · 全站样式（index / item 深析页 / plans 规划页共用）
+   设计系统：浅色主题 · 涨暖跌冷（中国市场配色）· 卡片化 · 移动端表格转卡片流 */
+
+:root {
+  --bg:#f5f6f8; --card:#fff; --line:#e8eaee; --txt:#1f2328; --muted:#6b7280;
+  --up:#d9480f; --down:#2f9e44; --accent:#1c7ed6;
+  --shadow:0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  --shadow-lg:0 4px 14px rgba(16,24,40,.08);
+  --radius:14px;
+}
+
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; }
+body {
+  margin:0; padding:0 16px 28px; background:var(--bg); color:var(--txt);
+  font:14px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  padding-left:max(16px,env(safe-area-inset-left));
+  padding-right:max(16px,env(safe-area-inset-right));
+}
+.wrap { max-width:1080px; margin:0 auto;
+        padding-bottom:calc(26px + env(safe-area-inset-bottom)); }
+
+/* ---- 顶栏：吸顶 + 毛玻璃 ---- */
+.top { position:sticky; top:0; z-index:9; display:flex; align-items:baseline;
+       justify-content:space-between; gap:10px; flex-wrap:wrap;
+       padding:10px 0 8px; margin:0 -16px 12px; padding-left:16px; padding-right:16px;
+       padding-top:calc(10px + env(safe-area-inset-top));
+       background:rgba(245,246,248,.92); backdrop-filter:blur(10px);
+       border-bottom:1px solid var(--line); }
+.top h1 { font-size:17px; margin:0; letter-spacing:.2px; }
+.top .stamp { color:var(--muted); font-size:12px; }
+
+/* ---- 章节导航 chips ---- */
+.jump { display:flex; gap:6px; overflow-x:auto; margin:-4px 0 14px;
+        padding-bottom:2px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.jump::-webkit-scrollbar { display:none; }
+.jump a { flex:0 0 auto; font-size:12px; line-height:1; padding:7px 12px;
+          border-radius:999px; text-decoration:none; color:var(--accent);
+          background:var(--card); border:1px solid var(--line);
+          box-shadow:var(--shadow); transition:background .15s; }
+.jump a:active { background:#e7f0fb; }
+
+/* ---- 章节标题：左侧色条 + 呼吸感 ---- */
+h2 { font-size:15px; margin:26px 0 10px; scroll-margin-top:56px;
+     display:flex; align-items:center; gap:8px; }
+h2::before { content:""; width:4px; height:16px; border-radius:2px;
+              background:linear-gradient(180deg,var(--accent),#74c0fc); flex:0 0 auto; }
+h2 .n { font-weight:400; color:var(--muted); font-size:12px; }
+h3 { font-size:13.5px; margin:16px 0 6px; }
+
+/* ---- 首屏指标盒（横向三格） ---- */
+.lead { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+.lead .box { background:var(--card); border:1px solid var(--line);
+             border-radius:var(--radius); padding:10px 12px; min-width:0;
+             box-shadow:var(--shadow); }
+.lead .k { color:var(--muted); font-size:11px; }
+.lead .v { font-size:15px; font-weight:600; margin-top:2px; line-height:1.35;
+            overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lead .s { color:var(--muted); font-size:11px; margin-top:1px; }
+
+/* ---- 标的卡片 ---- */
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr));
+          gap:9px; margin-bottom:16px; }
+.card { background:var(--card); border:1px solid var(--line);
+        border-radius:var(--radius); padding:10px 13px; box-shadow:var(--shadow); }
+.card .k { color:var(--muted); font-size:11px; }
+.card .v { font-size:19px; font-weight:600; margin-top:2px; }
+
+/* ---- 表格：斑马纹 + 悬停 ---- */
+.tw { overflow-x:auto; -webkit-overflow-scrolling:touch;
+      border-radius:var(--radius); box-shadow:var(--shadow); }
+table { width:100%; border-collapse:collapse; background:var(--card);
+        border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+th { text-align:left; font-weight:500; color:var(--muted); font-size:12px;
+     padding:10px 12px; border-bottom:1px solid var(--line); background:#fafbfc;
+     white-space:nowrap; }
+td { padding:10px 12px; border-bottom:1px solid var(--line); }
+tbody tr:nth-child(even) { background:#fbfbfc; }
+tbody tr:hover { background:#f6f9ff; }
+tr:last-child td { border-bottom:0; }
+.name { font-weight:500; }
+.name .sub { display:block; color:var(--muted); font-size:11px; font-weight:400; }
+.num { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+.up { color:var(--up); } .down { color:var(--down); } .flat { color:var(--muted); }
+.zhi { font-weight:700; color:#5f3dc4; }
+.ok { color:#2f9e44; font-weight:700; }
+.muted { color:var(--muted); }
+
+/* ---- 信号列表 ---- */
+ul.sig { list-style:none; padding:0; margin:0; background:var(--card);
+         border:1px solid var(--line); border-radius:var(--radius);
+         box-shadow:var(--shadow); }
+ul.sig li { padding:9px 12px; border-bottom:1px solid var(--line); }
+ul.sig li:last-child { border-bottom:0; }
+.lv { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px;
+      margin-right:6px; color:#fff; vertical-align:1px; }
+.lv.strong { background:#d9480f; } .lv.notice { background:#f59f00; }
+.lv.watch { background:#4dabf7; }
+.stime { color:var(--muted); font-size:11px; margin-right:8px; }
+
+footer { color:var(--muted); font-size:11px; margin-top:20px; line-height:1.7; }
+footer summary { cursor:pointer; font-size:12px; color:var(--txt); padding:6px 0; }
+footer .body { padding-top:4px; }
+
+/* ---- 横幅 ---- */
+.banner { padding:10px 13px; border-radius:10px; font-size:12px;
+           margin-bottom:12px; line-height:1.6; box-shadow:var(--shadow); }
+.banner.warn { background:#fff4e6; border:1px solid #ffd8a8; color:#a8560b; }
+.banner.bad { background:#fff5f5; border:1px solid #ffc9c9; color:#c92a2a; }
+
+code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+       font-size:.92em; background:rgba(0,0,0,.055); padding:1px 5px;
+       border-radius:4px; overflow-wrap:anywhere; word-break:break-word; }
+
+/* ---- 收藏夹块（details 展开） ---- */
+details { background:var(--card); border:1px solid var(--line);
+           border-radius:var(--radius); margin:10px 0; box-shadow:var(--shadow);
+           overflow:hidden; }
+details summary { cursor:pointer; padding:11px 14px; font-weight:600;
+                  font-size:14px; list-style:none; display:flex;
+                  align-items:center; gap:8px; }
+details summary::-webkit-details-marker { display:none; }
+details summary::before { content:"◆"; font-size:10px; color:var(--accent); }
+details[open] summary::before { content:"◆"; }
+details[open] summary { border-bottom:1px solid var(--line);
+                        background:linear-gradient(180deg,#f8fbff,#fff); }
+details .det-body { padding:4px 14px 12px; }
+details p { margin:8px 0; }
+
+/* ---- 比价/标签 ---- */
+.arb-ok { color:var(--accent); font-weight:600; }
+.arb-bad { color:var(--muted); }
+.arb-yes { background:#f1f8ff; }
+.rk-score { font-weight:600; color:var(--accent); }
+.rkno { display:none; color:var(--accent); font-weight:600; margin-right:4px; }
+.rk-top { background:#f8fbff; }
+.tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px;
+       white-space:nowrap; border:1px solid transparent; }
+.tag.warn { background:#fff4e6; color:#a8560b; border-color:#ffe8c8; }
+.tag.ok { background:#e3fafc; color:#0b7285; border-color:#c5f6fa; }
+.tag.yes { background:#d0ebff; color:#1864ab; border-color:#b3d7ff; }
+.tag.stale { background:#f1f3f5; color:#868e96; }
+.tag.no { background:transparent; color:var(--muted); }
+.route { font-size:12px; white-space:nowrap; }
+.route .arrow { color:var(--muted); margin:0 5px; }
+.hint { color:var(--muted); font-size:11px; margin:8px 0 0; line-height:1.7; }
+.empty { padding:14px; background:var(--card); border:1px solid var(--line);
+         border-radius:var(--radius); margin:0; box-shadow:var(--shadow); }
+.mono { font-variant-numeric:tabular-nums; }
+
+/* ---- 单标的深析页/规划文档页（共用壳） ---- */
+h1 { font-size:20px; margin:4px 0 2px; }
+h1 .n { font-size:12px; color:var(--muted); font-weight:400; }
+.doc-back { margin:8px 0 14px; }
+.doc-back a { color:var(--accent); text-decoration:none; font-size:13px; }
+.doc-back a + a { margin-left:14px; }
+.doc-meta { color:var(--muted); font-size:12px; margin:0 0 18px; }
+.doc-body h4 { font-size:14px; margin:20px 0 8px; }
+.doc-body pre { background:#1f2328; color:#e9ecef; padding:12px 14px;
+                border-radius:10px; overflow-x:auto; font-size:12px; line-height:1.6; }
+.doc-body code { background:rgba(0,0,0,.06); }
+.doc-body li { margin:3px 0; }
+.doc-body table { margin:12px 0; }
+
+/* ---- 窄屏：表格转卡片流（data-label 行为被 test_mobile 依赖，保持） ---- */
+@media (max-width:680px) {
+  body { font-size:15px; padding-left:max(12px,env(safe-area-inset-left));
+          padding-right:max(12px,env(safe-area-inset-right)); }
+  .top { margin:0 -12px 10px; padding-left:12px; padding-right:12px; }
+  .top h1 { font-size:15px; }
+  .lead { gap:6px; }
+  .lead .box { padding:8px 9px; }
+  .lead .v { font-size:13px; }
+  .lead .k, .lead .s { font-size:10px; }
+  .cards { grid-template-columns:repeat(4,1fr); gap:7px; }
+  .card { padding:9px 12px; }
+  .card .v { font-size:16px; }
+  .card .k { font-size:10px; }
+  table, thead, tbody, tr, td, th { display:block; }
+  thead { display:none; }
+  .tw { overflow:visible; border-radius:0; box-shadow:none; }
+  table { border:0; background:transparent; border-radius:0; overflow:visible; }
+  tr { background:var(--card); border:1px solid var(--line); border-radius:12px;
+       margin-bottom:9px; padding:2px 0; overflow:hidden; box-shadow:var(--shadow); }
+  td { display:flex; justify-content:space-between; align-items:baseline;
+       gap:10px; border:0; padding:4px 13px; }
+  td::before { content:attr(data-label); color:var(--muted); font-size:12px;
+               flex:0 0 auto; }
+  td[data-label=""]::before { display:none; }
+  td.name { display:block; font-size:16px; font-weight:600;
+             padding:9px 13px 7px; margin-bottom:3px; }
+  td.name .sub { font-size:11px; }
+  td.spark { display:block; padding:0 13px 10px; }
+  td.spark::before { display:none; }
+  td.spark svg { width:100%; height:42px; display:block; }
+  .route { white-space:normal; }
+  td.route { display:block; }
+  td.route::before { display:block; margin-bottom:1px; }
+  td.rk-n { display:none; }
+  .rkno { display:inline; font-size:13px; }
+  ul.sig li { padding:10px 13px; }
+  .hint { font-size:12px; }
+  .banner { font-size:12.5px; }
+  details summary { font-size:13.5px; }
+}
