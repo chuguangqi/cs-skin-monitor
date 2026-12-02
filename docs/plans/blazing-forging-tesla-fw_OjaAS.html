@@ -1,0 +1,63 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>blazing forging tesla fw OjaAS</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>blazing forging tesla fw OjaAS</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>自选饰品自动分析功能规划（2026-12-02）</h1>
+<h2>需求确认（用户已拍板）</h2>
+<p>1. <b>两者都要</b>：看板池内选择器（点选即看）+ CLI 任意饰品深析页（含池外）</p>
+<p>2. <b>全套深度</b>：K 线判定图 + 涨跌预测 + 信号历史 + 流动性 + 持仓浮动</p>
+<p>3. <b>收藏夹式</b>：点选过的记在 favorites，下次打开默认展开</p>
+<h2>关键约束（探索确认）</h2>
+<li>看板是零 JS 服务端渲染静态页（GitHub Pages），引入 <code>&lt;script&gt;</code> 是全项目首次——</li>
+<p><b>优先零 JS 方案</b>（<code>&lt;details&gt;</code>/锚点显隐），测试红线：td 必带 data-label、</p>
+<p>HTML 不得出现 <code>{{</code>/<code>}}</code>、锚点 id、viewport 六件套（tests/test_mobile.py）</p>
+<li>单标的分析链全部可按 item_id 跑（indicators/kline/pump/predict/labels），</li>
+<p><b>缺的是组装层</b>：逻辑散在 _kline_section/_micro_predict_section 内部循环</p>
+<li>体积红线：41 标的 × 全套预渲染 ≈ 1MB+——<b>只预渲染收藏夹</b>（默认 5~10 个），</li>
+<p>全池只出一行式精简行（现价+判定词+流动性）</p>
+<li>池外饰品链：resolve_buff_ids.py 已能解析任意 market_hash_name（搜索接口+Cookie），</li>
+<p>缺「名字→入库」的用户入口（CLI 补上即可）</p>
+<h2>实现方案（三块）</h2>
+<h3>A. 看板选择器（report.py，池内 + 收藏夹）</h3>
+<p><b>新增 <code>_item_picker_section(conn)</code></b>（插在 #positions 持仓账本后，导航加「自选分析」）：</p>
+<p>1. <b>收藏夹区</b>（favorites，默认展开）：每个收藏标的渲染<b>全套分析块</b></p>
+<p>（复用 A 的组装函数）：K 线判定 SVG + 预测三因子表 + 信号历史表 +</p>
+<p>流动性评分卡 + 持仓浮动行。块间用 <code>&lt;details open&gt;</code> 包裹（可折叠）</p>
+<p>2. <b>全池选择区</b>：41 标的每行一个精简行（现价 / K 线判定词 / 流动性 /</p>
+<p>涨跌预测方向），每行带「展开分析」锚点 → 跳到该标的的全套块</p>
+<p>（全套块预渲染在页面底部 <code>id=&quot;item-detail-&lt;id&gt;&quot;</code>，锚点跳转零 JS）</p>
+<p>3. favorites 来源：<code>watchlist.json</code> 顶层 <code>favorites: [中文名...]</code> 数组，</p>
+<p>build 时读文件（report.build 已有 conn，加文件读取即可）</p>
+<p><b>favorites 管理</b>：CLI <code>--favorite &quot;标的&quot;</code> / <code>--unfavorite &quot;标的&quot;</code></p>
+<p>（写回 watchlist.json，幂等）。初始预填当前 6 个 watch 标的（README 说明可改）。</p>
+<h3>B. CLI 深析页（run.py + report.py，任意饰品）</h3>
+<p><b><code>--analyze-item &quot;饰品名&quot;</code></b>：</p>
+<p>1. 名字 → items 表查（池内直接用；池外 → resolve_buff_ids 解析 goods_id →</p>
+<p>upsert 入库 + 写 watchlist）</p>
+<p>2. <code>store.init_db()</code> + <code>--fetch --only</code> 语义采集该标的（池外先 resolve）</p>
+<p>3. <code>report.build_item(conn, item_id)</code> → <code>docs/item/&lt;slug&gt;.html</code>（slug=中文名</p>
+<p>转安全字符）：单标的全套深度页（K 线判定图 + 预测 + 信号历史 + 流动性 +</p>
+<p>持仓浮动 + 买卖点参考：成本 vs 现价 + 冷却状态）</p>
+<p>4. 部署：手动 <code>workflow_dispatch</code> 或 collect.yml 检测 docs/item/ 新文件自动带上</p>
+<p>（Pages 部署整个 docs/ 目录，零改动）；README 记录用法</p>
+<h3>C. 支撑改动</h3>
+<li><code>store.py</code>：<code>recent_signals_by_item(conn, item_id, limit=20)</code>——</li>
+<p>索引 idx_sig_item_rule_ts 已存在，纯查询函数</p>
+<li><code>report.py</code>：抽 <code>_item_full_analysis(conn, item_id, pos=None) -&gt; str</code></li>
+<p>组装函数（_kline_section/_micro_predict_section 的单标的逻辑抽出复用，</p>
+<p>避免复制粘贴两套）；<code>_item_picker_section</code> 与 <code>build_item</code> 都调它</p>
+<li><code>run.py</code>：argparse 加 <code>--favorite</code>/<code>--unfavorite</code>/<code>--analyze-item</code>；</li>
+<p>cmd_favorite（写 watchlist.json favorites，幂等）；cmd_analyze_item（编排</p>
+<p>resolve→fetch→build_item→打印路径）</p>
+<li><code>watchlist.json</code>：加 <code>&quot;favorites&quot;: [...]</code> 初始 6 个 watch 标的</li>
+<li>测试：<code>test_report.py</code> 补 _item_picker_section 渲染断言（收藏夹块存在、</li>
+<p>全池行数=41、锚点 id 格式、td data-label）；<code>test_store.py</code> 补</p>
+<p>recent_signals_by_item；<code>test_mobile.py</code> 红线回归（选择器节不能破坏）</p>
+<li>自测：cmd_selftest 断言集加「自选分析」节渲染 OK</li>
+<h2>执行顺序</h2>
+<p>1. store.recent_signals_by_item + 测试</p>
+<p>2. report._item_full_analysis 抽出 + _item_picker_section + build_item</p>
+<p>3. run.py 三个 CLI 命令 + watchlist favorites</p>
+<p>4. 测试全量 + 自测 + 手机端红线</p>
+<p>5. 推送 + collect 部署 + 线上验证（选择器节 + 手工跑一个 --analyze-item 样例）</p>
+<h2>不做（边界）</h2>
+<li>不引入 <code>&lt;script&gt;</code>（零 JS 方案，锚点+details 足够；引入 JS 破坏</li>
+<p>「服务端渲染一切」架构与移动端测试约束）</p>
+<li>不做池外饰品的「网页表单提交」（静态页无后端；CLI 是入口，README 说明）</li>
+<li>不做按标的定制推送（signals 已带 item_id，链路现成——留作下一步，YAGNI）</li></div></body></html>
