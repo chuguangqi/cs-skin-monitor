@@ -366,6 +366,13 @@ Steam 采集在两条网络路径上都被阻断，配了也白配：
 BUFF_COOKIE）。两条路都不通之前，Steam 侧 K 线与挂刀信号不会产出数据——
 这是网络约束不是功能缺陷。
 
+**手动报价源（2026-12-02 上线，三条自动路全断时的兜底）**：`manual_quotes.json`
+（复制 `manual_quotes.example.json` 改名即可）把你从**任何平台**看到的价贴进来——
+系统把它当 `manual` 数据源采进快照表，#arb 比价立刻有第二平台数据。适合关注
+列表级别的少量标的（watch 名单 5~10 个，手动贴价完全可行）：手机打开 UU/C5 网页
+看到价 → 贴进文件 → 下一轮采集生效。格式：饰品英文全名 → {sell_min, buy_max,
+sell_cnt, buy_cnt, ts}，单边报价也行。跑 `--fetch --sources manual` 单独采它。
+
 **C5GAME 接入现状（2026-12-02 实测）**：采集器已建好并全链路接线
 （`collector/sources/c5.py` 批量接口一次采全池、config/run/测试全通、
 GitHub secret `C5_KEY` 已写入、collect.yml 环境变量已接），卡在最后一格：
