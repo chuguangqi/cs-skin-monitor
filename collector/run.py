@@ -94,6 +94,68 @@ def fault_signals(health, db_mb=None, db_warn_mb=None):
     return out
 
 
+def cmd_buy(args) -> int:
+    """记买入持仓：写 positions（open position），供止损规则与卖出落账用。"""
+    name, price_s = args.buy
+    try:
+        buy_price = float(price_s)
+    except ValueError:
+        print(f"[buy] 买入价不是数字: {price_s}")
+        return 1
+    if buy_price <= 0:
+        print("[buy] 买入价必须为正")
+        return 1
+    # 7 天冷却：买入后 7×24h 才能再卖（平台规则）——记录冷却到期时间
+    from datetime import timedelta
+    lock = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    store.init_db()          # 幂等：positions/realized_trades 表就绪
+    with store.connect() as conn:
+        row = conn.execute(
+            "SELECT id FROM items WHERE cn_name = ? OR market_hash_name = ?",
+            (name, name),
+        ).fetchone()
+        if row is None:
+            print(f"[buy] 库里没有标的「{name}」（确认名字与 watchlist 一致）")
+            return 1
+        store.save_position(conn, row["id"], buy_price,
+                            qty=args.buy_qty, platform=args.buy_platform,
+                            trade_lock_until=lock)
+    print(f"[buy] 已记持仓: {name} 买入 ¥{buy_price:.2f} × {args.buy_qty}，"
+          f"冷却至 {lock[:10]}（7 天后可卖）")
+    return 0
+
+
+def cmd_sell(args) -> int:
+    """卖出落账：关闭 open position，算净盈亏（扣双边费）写 realized_trades。"""
+    name, price_s = args.sell
+    try:
+        sell_price = float(price_s)
+    except ValueError:
+        print(f"[sell] 卖出价不是数字: {price_s}")
+        return 1
+    if sell_price <= 0:
+        print("[sell] 卖出价必须为正")
+        return 1
+    store.init_db()          # 幂等：realized_trades 表就绪
+    with store.connect() as conn:
+        row = conn.execute(
+            "SELECT id FROM items WHERE cn_name = ? OR market_hash_name = ?",
+            (name, name),
+        ).fetchone()
+        if row is None:
+            print(f"[sell] 库里没有标的「{name}」（先 --buy 或确认名字）")
+            return 1
+        got = store.record_sale(conn, row["id"], sell_price,
+                                platform=args.sell_platform)
+    if got is None:
+        print(f"[sell]「{name}」没有未平仓持仓——先记买入再记卖出")
+        return 1
+    print(f"[sell] 已平仓: {name} 买入 ¥{got['buy_price']:.2f} → 卖出 "
+          f"¥{got['sell_price']:.2f}，净盈亏 {got['pnl_pct'] * 100:+.2f}%"
+          f"（¥{got['pnl_cny']:+.2f}，{got['qty']} 件）")
+    return 0
+
+
 def cmd_fetch(args):
     items = load_watchlist()
     if args.only:
@@ -1198,6 +1260,14 @@ def main(argv=None):
                    help="配合 --maintain：试算删掉 N 天前的快照（还要 --apply 才真删）")
     p.add_argument("--apply", action="store_true",
                    help="配合 --prune-days：确认执行删除，随后自动 VACUUM")
+    p.add_argument("--buy", nargs=2, metavar=("标的", "买入价"),
+                   help="记买入持仓：--buy \"科林斯遗产\" 6.50")
+    p.add_argument("--buy-qty", type=int, default=1, help="--buy 的数量")
+    p.add_argument("--buy-platform", default="buff", help="--buy 的平台（费率来源）")
+    p.add_argument("--sell", nargs=2, metavar=("标的", "卖出价"),
+                   help="卖出落账：--sell \"科林斯遗产\" 7.20（关闭持仓、记净盈亏）")
+    p.add_argument("--sell-platform", default="buff",
+                   help="--sell 的平仓平台（费率来源，默认 buff）")
     args = p.parse_args(argv)
 
     args.sources = [s.strip() for s in args.sources.split(",") if s.strip()]
@@ -1208,6 +1278,10 @@ def main(argv=None):
         store.vacuum()
         print(f"[vacuum] 完成，当前 {store.db_size_mb()} MB")
         return 0
+    if args.buy:
+        return cmd_buy(args)
+    if args.sell:
+        return cmd_sell(args)
     if args.buff_check:
         return cmd_buff_check(args)
     if args.backfill_history:
