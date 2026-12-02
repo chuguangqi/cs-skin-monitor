@@ -1,0 +1,206 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>quantum forging einstein jImjlAXa</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>quantum forging einstein jImjlAXa</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>文件自动分类与整理软件（代号 FileTidy）开发方案</h1>
+<p>&gt; 状态：待你确认｜形态：Windows 桌面常驻｜栈：Python + watchdog｜安全姿态：保守·可逆优先</p>
+<p>&gt; 本文件为方案定稿底稿，确认后落成 <code>FileTidy-开发方案.md</code>（必要时同步一份 Word）</p>
+<p>---</p>
+<h2>0. 一手事实（已实地核对，非假设）</h2>
+<div class='tbl'><table><thead><tr><th scope="col">事实</th><th scope="col">实测结果</th><th scope="col">对设计的影响</th></tr></thead><tbody><tr><td data-label='事实'>微信版本</td><td data-label='实测结果'>4.x，`Documents\xwechat_files\&lt;wxid&gt;_xxxx\msg\file\2026-11\`</td><td data-label='对设计的影响'>监听路径按 4.x 结构设计，同时兼容 3.x `WeChat Files\&lt;wxid&gt;\FileStorage\File\`</td></tr><tr><td data-label='事实'>单月文件量</td><td data-label='实测结果'>185 个（2026-11）</td><td data-label='对设计的影响'>必须支持批量初筛与 dry-run，不能一上手就自动搬</td></tr><tr><td data-label='事实'>类型分布</td><td data-label='实测结果'>pdf 66 / docx 65 / doc 35 / zip 14 / html 8 / dwg 7 / xlsx 6 / pptx 6 / dxf·dwf·dwl 4</td><td data-label='对设计的影响'>扩展名白名单要覆盖工程图纸类（dwg/dxf/dwf/dwl）</td></tr><tr><td data-label='事实'>重名冲突</td><td data-label='实测结果'>40 个文件带 `(1)`/`(2)` 后缀</td><td data-label='对设计的影响'>冲突处理不是「边界情况」，是主路径高频分支</td></tr><tr><td data-label='事实'>命名规律</td><td data-label='实测结果'>「学号 + 姓名 + 班级 + 课程名」，含空格/全角括号混用</td><td data-label='对设计的影响'>支持正则命名分组提取字段，不能靠固定分隔符</td></tr><tr><td data-label='事实'>来源目录</td><td data-label='实测结果'>另有 `Tencent Files`(QQ)、`Downloads`</td><td data-label='对设计的影响'>来源探测做成插件式，先只开微信</td></tr></tbody></table></div>
+<p>一个必须说清的技术边界：<b>微信 4.x 的「谁发给我」信息在加密的 <code>message.db</code> 里，不解密拿不到发件人</b>。所以本方案把「来源」定义为<b>通道级</b>（微信 / QQ / 下载目录 / 手动），不承诺「按人归档」。发件人识别列为 P4 可选项，需你显式授权只读数据库，且失败不影响主流程。</p>
+<p>---</p>
+<h2>1. 需求梳理</h2>
+<h3>1.1 核心目标</h3>
+<p>在<b>不破坏、不丢失、可回滚</b>的前提下，把「按文件名 / 类型 / 来源 / 自定义规则」判断归属的文件，自动放到你指定的目录；重点解决微信收文件的场景。</p>
+<h3>1.2 用户故事（按优先级）</h3>
+<div class='tbl'><table><thead><tr><th scope="col">#</th><th scope="col">故事</th><th scope="col">验收标准</th></tr></thead><tbody><tr><td data-label='#'>U1</td><td data-label='故事'>学生发来的 zip / docx / pdf 落到微信目录后，自动进「课程材料/2026-11」</td><td data-label='验收标准'>新文件 30 秒内归位，原文件不残留副本</td></tr><tr><td data-label='#'>U2</td><td data-label='故事'>同名文件（`xxx(1).docx`）不覆盖已有版本</td><td data-label='验收标准'>旧版本字节完全不变，新文件自动 `_2` 或入重复区</td></tr><tr><td data-label='#'>U3</td><td data-label='故事'>我能先看「如果执行会怎样」，再决定是否开启自动</td><td data-label='验收标准'>dry-run 输出逐条「源 → 目标 + 命中规则」，准确率 ≥ 95%</td></tr><tr><td data-label='#'>U4</td><td data-label='故事'>压缩包不会在我不知情时被解开或删掉</td><td data-label='验收标准'>默认只提示 + 出清单；解压目标为同级子目录，原包保留</td></tr><tr><td data-label='#'>U5</td><td data-label='故事'>搬错了能一键撤回</td><td data-label='验收标准'>30 天内任意批次可整体撤销，文件回到原路径</td></tr><tr><td data-label='#'>U6</td><td data-label='故事'>我改了规则不用重启软件</td><td data-label='验收标准'>保存即热加载，下一次事件生效</td></tr></tbody></table></div>
+<h3>1.3 明确不做（本期边界）</h3>
+<li>不做云同步、不做多人协作、不做文件内容全文检索</li>
+<li>不自动删除任何文件（删除仅走回收站，且需人工触发）</li>
+<li>不接管桌面/文档根目录（高风险目录默认拒绝添加）</li>
+<li>不做微信聊天记录解析（P4 可选，需授权）</li>
+<p>---</p>
+<h2>2. 核心功能模块</h2>
+<pre>
+┌──────────────────────────────────────────────────────────┐
+│  tray_app        托盘/开机自启/暂停开关/当前状态           │
+├──────────────────────────────────────────────────────────┤
+│  config_ui       规则可视化编辑/规则向导/dry-run 预览      │
+├──────────────────────────────────────────────────────────┤
+│  orchestrator    事件队列/去抖/重试/批次事务               │
+├──────────────────────────────────────────────────────────┤
+│ source_probe   watcher      stabilizer   fingerprinter    │
+│ 来源探测       目录监听      完成态判定    哈希去重         │
+├──────────────────────────────────────────────────────────┤
+│  rule_engine    条件匹配/优先级/路径模板/冲突策略          │
+├──────────────────────────────────────────────────────────┤
+│  action_exec    move/copy/rename/extract/compress/trash   │
+├──────────────────────────────────────────────────────────┤
+│  archive_svc    zip/7z/rar 识别/清单/解压/编码修复/安全上限 │
+├──────────────────────────────────────────────────────────┤
+│  journal        SQLite 操作日志/撤销栈/统计               │
+└──────────────────────────────────────────────────────────┘
+</pre>
+<div class='tbl'><table><thead><tr><th scope="col">模块</th><th scope="col">职责</th><th scope="col">关键设计点</th></tr></thead><tbody><tr><td data-label='模块'>source_probe</td><td data-label='职责'>自动找出微信/QQ/下载目录</td><td data-label='关键设计点'>读注册表 + 常见路径 + `xwechat_files` 多 wxid 遍历；支持手动指定；输出 `SourceInfo`</td></tr><tr><td data-label='模块'>watcher</td><td data-label='职责'>监听文件系统事件</td><td data-label='关键设计点'>watchdog，`on_created`+`on_moved` 双事件去重；`ignore_patterns` 排除自身目标目录</td></tr><tr><td data-label='模块'>stabilizer</td><td data-label='职责'>**判定文件是否下载完**（最关键）</td><td data-label='关键设计点'>三重门，见 §3.2；未通过进「待确认」不出队</td></tr><tr><td data-label='模块'>fingerprinter</td><td data-label='职责'>去重</td><td data-label='关键设计点'>先 `size+mtime` 快筛，命中再算 SHA-256；同哈希视为同一文件</td></tr><tr><td data-label='模块'>rule_engine</td><td data-label='职责'>规则判定</td><td data-label='关键设计点'>first-match 默认 + 可选 continue；条件可组合；路径模板变量表</td></tr><tr><td data-label='模块'>action_exec</td><td data-label='职责'>执行动作</td><td data-label='关键设计点'>移动用 `os.replace` 同盘原子 / 跨盘 `copy→verify→delete`；每步写 journal</td></tr><tr><td data-label='模块'>archive_svc</td><td data-label='职责'>压缩包</td><td data-label='关键设计点'>格式识别（魔数非扩展名）；编码探测；加密检测；zip bomb 防护；解压到 `_解压/&lt;包名&gt;/`</td></tr><tr><td data-label='模块'>journal</td><td data-label='职责'>记账与撤销</td><td data-label='关键设计点'>记录 `batch_id / src / dst / hash / rule_id / status`；撤销按 batch 逆序回搬</td></tr><tr><td data-label='模块'>config_ui</td><td data-label='职责'>配置</td><td data-label='关键设计点'>规则表单 + YAML 双向同步；「试跑」按钮即 dry-run</td></tr></tbody></table></div>
+<p>---</p>
+<h2>3. 整体流程</h2>
+<h3>3.1 主链路</h3>
+<pre>
+启动
+ └─ 探测来源目录 → 首次运行「基线快照」（把当前存量文件记为已存在，不迁移）
+     └─ 进入监听（默认影子模式：只记录不动作）
+         └─ 文件事件 → 入队（key=路径，去抖 3s）
+             └─ stabilizer 三重门 → 未稳定则退避重试（上限 5 次，超时入待确认）
+                 └─ fingerprinter → 已处理过？→ 丢弃
+                     └─ rule_engine 匹配 → 无命中 → 落 `_未分类/YYYY-MM`
+                         └─ 压缩包？→ 是则走 §4.5 分支
+                             └─ 生成执行计划 → 影子模式=只写日志 / 自动模式=执行
+                                 └─ action_exec（冲突策略）→ journal 记账
+                                     └─ 托盘气泡汇总（N 个已归位 / M 个待确认 / K 个失败）
+</pre>
+<h3>3.2 完成态判定三重门（防搬半截文件）</h3>
+<p>1. <b>类型门</b>：扩展名在完成态白名单内，且不在临时黑名单（<code>.tmp .part .crdownload .download .!qb .opdownload</code>）</p>
+<p>2. <b>稳定门</b>：间隔 2s 连续两次采样，<code>size</code> 与 <code>mtime</code> 均未变，且持续 ≥ 3s（可配）</p>
+<p>3. <b>占用门</b>：以读写模式尝试打开，<code>PermissionError/OSError</code> 视为仍被占用 → 不算完成</p>
+<p>&gt; 三道全过才允许动作。任一不过 → 退避重试，超时进「待确认」并托盘提示。这是避免「文件还没下完就被搬走导致损坏」的唯一可靠手段。</p>
+<h3>3.3 防自噬（自己搬自己）</h3>
+<p>目标目录自动加入 <code>watcher</code> 忽略列表；同时在目标根写入 <code>.filetidy-ignore</code> 标记，若用户手动把目标设进监听范围则启动即告警。</p>
+<p>---</p>
+<h2>4. 规则配置设计</h2>
+<h3>4.1 配置文件</h3>
+<li>位置：<code>%APPDATA%\FileTidy\config.yaml</code>（人可读、可版本管理、可导入导出）</li>
+<li>状态库：<code>%APPDATA%\FileTidy\index.db</code>（SQLite，WAL 模式）</li>
+<li>分离原则：<b>规则是声明，日志是事实</b>，二者永不混存</li>
+<h3>4.2 规则结构</h3>
+<pre>
+version: 1
+global:
+  mode: shadow            # shadow | auto（默认 shadow，需手动开启自动）
+  settle_seconds: 3
+  retry_times: 5
+  on_no_match: keep       # keep | to_unsorted
+  target_root_marker: true
+sources:
+  - id: wechat
+    enabled: true
+    paths: [&quot;auto&quot;]       # auto=探测，也可写死
+  - id: downloads
+    enabled: false
+    paths: [&quot;C:/Users/Administrator/Downloads&quot;]
+rules:
+  - id: course-doc
+    name: 课程文档按月份归档
+    priority: 10
+    enabled: true
+    when:
+      source: [wechat]
+      ext: [pdf, doc, docx, xlsx, pptx]
+      name_regex: &#x27;^(?P&lt;sid&gt;\d{12})[\s_-]*(?P&lt;name&gt;[\u4e00-\u9fa5]{2,4})?&#x27;
+    then:
+      action: move
+      dest: &quot;D:/课程材料/{year}-{month}/{class|未分班}&quot;
+      rename: &quot;{sid}_{name}_{orig_stem}{ext}&quot;
+      on_conflict: rename_suffix   # rename_suffix | skip | dedupe_hash | ask
+      on_duplicate: skip_hash      # 同哈希直接跳过
+  - id: cad-drawings
+    priority: 20
+    when: {ext: [dwg, dxf, dwf, dwl2]}
+    then:
+      action: move
+      dest: &quot;D:/课程材料/图纸/{year}-{month}&quot;
+      on_conflict: rename_suffix
+  - id: archives
+    priority: 30
+    when: {ext: [zip, 7z, rar]}
+    then:
+      action: extract_then_move
+      extract:
+        enabled: true
+        require_confirm: true      # 保守模式：先出清单，人点确认才解
+        dest: &quot;{dest}/_解压/{archive_stem}&quot;
+        keep_original: true        # 硬约束：永不删原包
+        max_unpacked_mb: 2048
+        max_entries: 5000
+        fix_gbk: auto
+      dest: &quot;D:/课程材料/{year}-{month}/压缩包&quot;
+</pre>
+<h3>4.3 条件（when）可用字段</h3>
+<p><code>source</code> <code>ext</code> <code>name_regex</code>（支持命名分组）<code>size_min/max</code> <code>mtime_within_days</code> <code>is_archive</code> <code>is_duplicate</code> <code>path_contains</code>；P4 增 <code>content_regex</code>（pdf/docx 首页文本）。</p>
+<h3>4.4 目标路径模板变量</h3>
+<p><code>{year} {month} {day} {ext} {ext_cat} {sid} {name} {class} {orig_stem} {rule_name} {seq}</code></p>
+<li>未提取到的变量渲染为兜底值（如 <code>未分班</code>），<b>不报错、不中断</b></li>
+<li>非法字符 <code>\ / : * ? &quot; &lt; &gt; |</code> 统一替换为 <code>_</code>；末尾空格与点剥除</li>
+<li>单段长度 &gt; 80 字符时按「截断 + 哈希后 6 位」保唯一</li>
+<h3>4.5 压缩包分支（保守模式默认路径）</h3>
+<pre>
+识别（魔数）→ 是否加密？→ 是：标记「需密码」入待确认，绝不暴力尝试
+            → 否：读条目清单（含修复 GBK 乱码后的真实名）
+                → 安全预检：解压后总大小 ≤ 2GB 且 ≤ 10× 原包 且 条目 ≤ 5000
+                          → 超限：只报告不解压
+                → 出清单给人看：N 个文件 / 总大小 / 是否含嵌套包
+                    → 人确认 → 解压到 `_解压/&lt;包名&gt;/`（原包保留）
+                        → 解压出的文件再走一遍规则（限 1 层，防递归爆炸）
+</pre>
+<h3>4.6 冲突策略（针对 40 个 <code>(1)</code> 文件的现实）</h3>
+<div class='tbl'><table><thead><tr><th scope="col">策略</th><th scope="col">行为</th><th scope="col">适用</th></tr></thead><tbody><tr><td data-label='策略'>`rename_suffix`（默认）</td><td data-label='行为'>`a.pdf` 已存在 → `a_2.pdf`，`_3` 递增</td><td data-label='适用'>大多数</td></tr><tr><td data-label='策略'>`skip_hash`</td><td data-label='行为'>同哈希直接跳过，不产生副本</td><td data-label='适用'>微信重复转发</td></tr><tr><td data-label='策略'>`skip`</td><td data-label='行为'>同名即跳过并记录</td><td data-label='适用'>幂等敏感场景</td></tr><tr><td data-label='策略'>`ask`</td><td data-label='行为'>弹窗三选一（改名/跳过/放重复区）</td><td data-label='适用'>自动模式下的灰区</td></tr><tr><td data-label='策略'>`dedupe_to_folder`</td><td data-label='行为'>同名不同内容 → 主文件归位，副本进 `_重复/`</td><td data-label='适用'>同一学生交了两版</td></tr></tbody></table></div>
+<p><b>永不提供 overwrite 选项</b>（保守姿态的硬约束）。</p>
+<p>---</p>
+<h2>5. 异常处理</h2>
+<div class='tbl'><table><thead><tr><th scope="col">场景</th><th scope="col">处理</th></tr></thead><tbody><tr><td data-label='场景'>文件被占用 / 权限拒绝</td><td data-label='处理'>指数退避重试 5 次 → 待确认队列，不中断队列</td></tr><tr><td data-label='场景'>路径超 260 字符</td><td data-label='处理'>统一 `\\?\` 前缀；目标段过长按 §4.4 截断</td></tr><tr><td data-label='场景'>zip 中文乱码</td><td data-label='处理'>编码探测（cp437→gbk/utf-8 重解码），失败则保留原字节名并告警</td></tr><tr><td data-label='场景'>加密 / 损坏压缩包</td><td data-label='处理'>跳过并标记原因，不尝试破解、不产生半解压目录</td></tr><tr><td data-label='场景'>zip bomb</td><td data-label='处理'>解压前用 `zipfile.infolist()` 预检总大小与条目数，超限拒绝</td></tr><tr><td data-label='场景'>目标盘离线 / 空间不足</td><td data-label='处理'>队列暂停 + 托盘红点，恢复后自动续跑</td></tr><tr><td data-label='场景'>目标目录被删除</td><td data-label='处理'>自动重建；连续失败 3 次则降级为「只记录」模式</td></tr><tr><td data-label='场景'>规则写错 / 循环</td><td data-label='处理'>启动时规则校验（正则编译、dest 必填、目标不得在源内）；不合法规则禁用并报错</td></tr><tr><td data-label='场景'>程序崩溃</td><td data-label='处理'>SQLite WAL + `status=processing`；重启把 processing 记录标为 `unknown` 并核对磁盘实际位置</td></tr><tr><td data-label='场景'>误操作</td><td data-label='处理'>30 天撤销栈，按 batch 逆序回搬；已删除文件走回收站可还原</td></tr><tr><td data-label='场景'>同名批次并发</td><td data-label='处理'>同一目标路径加进程内锁 + 重名探测二次确认，避免两文件抢同一路径</td></tr></tbody></table></div>
+<p>---</p>
+<h2>6. 权限与隐私保护</h2>
+<p>1. <b>全本地处理</b>：无任何网络请求（仅可选的手动检查更新，默认关）；不采集遥测</p>
+<p>2. <b>最小权限</b>：不申请管理员；只读源目录 + 读写目标目录；不写注册表（除开机自启项，可关）</p>
+<p>3. <b>不碰聊天内容</b>：不解析 <code>message.db</code>，不读图片/语音缓存；P4 发件人识别为显式授权功能，且只读、可随时关闭</p>
+<p>4. <b>日志脱敏</b>：文件名可配置为哈希显示；日志默认保留 90 天自动清理；日志中不写文件内容</p>
+<p>5. <b>高危目录护栏</b>：<code>C:\Windows</code>、<code>Program Files</code>、<code>%APPDATA%</code> 根、桌面/文档根 → 拒绝作为源或目标（除非二次确认 + 大写输入目录名）</p>
+<p>6. <b>删除纪律</b>：代码层不出现 <code>os.remove</code>/<code>shutil.rmtree</code>；删除一律 <code>send2trash</code> 且需人工点击</p>
+<p>7. <b>可审计</b>：每次动作四个要素齐全（谁触发 / 依据哪条规则 / 从哪到哪 / 何时），可导出 CSV</p>
+<p>8. <b>打包合规</b>：PyInstaller 单文件 exe + 版本号；首次运行显示权限清单（会读哪些目录、会写哪些目录）</p>
+<p>---</p>
+<h2>7. 分期开发计划</h2>
+<div class='tbl'><table><thead><tr><th scope="col">期</th><th scope="col">内容</th><th scope="col">产出</th><th scope="col">验收</th></tr></thead><tbody><tr><td data-label='期'>**P0 探针验证**</td><td data-label='内容'>只读脚本：跑通微信目录探测、三重门判定、对现有 185 个文件做离线 dry-run 分类</td><td data-label='产出'>`probe.py` + 分类准确率报告</td><td data-label='验收'>准确率 ≥ 95%，误判清单可逐条解释</td></tr><tr><td data-label='期'>**P1 MVP**</td><td data-label='内容'>监听 + 规则引擎 + 移动/重命名 + 冲突改名 + dry-run + journal + 托盘开关</td><td data-label='产出'>可日常使用的 exe</td><td data-label='验收'>影子模式跑 3 天零事故；开启自动后 20 个新文件全部正确归位</td></tr><tr><td data-label='期'>**P2 压缩包**</td><td data-label='内容'>魔数识别、清单预览、GBK 修复、安全上限、解压到子目录、保留原包、可选按班级压缩</td><td data-label='产出'>压缩包分支可用</td><td data-label='验收'>14 个真实 zip 全部正确解压，无乱码、无删原包</td></tr><tr><td data-label='期'>**P3 体验**</td><td data-label='内容'>配置 GUI（规则表单 + 试跑）、撤销中心、统计（本月归位 N 个）、开机自启</td><td data-label='产出'>完整桌面应用</td><td data-label='验收'>非技术用户可自助改规则</td></tr><tr><td data-label='期'>**P4 增强（按需）**</td><td data-label='内容'>内容识别（pdf/docx 首页文本、可选 OCR）、发件人识别（授权）、QQ/浏览器源、规则导入导出</td><td data-label='产出'>增强包</td><td data-label='验收'>由你按实际痛点再定</td></tr></tbody></table></div>
+<p>开发顺序的理由：<b>P0 用真实数据验证判定逻辑，比先写 GUI 更省钱</b>——如果三重门或正则提取在 185 个真实文件上不成立，后面全是白做。</p>
+<p>---</p>
+<h2>8. 我的改进建议（超出你原始需求的 8 条）</h2>
+<p>1. <b>首次运行只做基线，不迁移存量</b>：185 个历史文件一次性自动搬是高危动作，存量应走「手动导入 + 预览」通道。</p>
+<p>2. <b>影子模式（shadow）设两周</b>：只记录不动作，用真实流量校准规则，比任何测试都准。</p>
+<p>3. <b>每条决策可解释</b>：日志里写「命中 rule=course-doc，因 ext∈白名单 且 正则提取到 sid=261093010201」，黑盒自动化没人敢用。</p>
+<p>4. <b>「一键撤销」优先级高于任何自动化功能</b>：先能撤回，再敢自动。</p>
+<p>5. <b>压缩包先出清单再解压</b>：解压是不可逆动作，清单预览是最便宜的保险。</p>
+<p>6. <b>原包永不删除</b>：省下的磁盘空间远不值一次误删的代价。</p>
+<p>7. <b>失败也要有产物</b>：任何无法分类的文件必须落到 <code>_未分类/YYYY-MM</code>，绝不允许「文件消失了」。</p>
+<p>8. <b>学号提取用命名分组 + 校验</b>：<code>\d{12}</code> + 首位年份合理性校验，比关键词匹配稳；匹配不到就降级按类型归档，不阻断。</p>
+<p>---</p>
+<h2>9. 代码目录（P1 落地结构）</h2>
+<pre>
+FileTidy/
+├─ app/
+│  ├─ main.py               # 启动、单实例、托盘
+│  ├─ orchestrator.py       # 队列与批次
+│  ├─ core/
+│  │  ├─ source_probe.py
+│  │  ├─ watcher.py
+│  │  ├─ stabilizer.py
+│  │  ├─ fingerprinter.py
+│  │  ├─ rule_engine.py
+│  │  ├─ path_template.py
+│  │  └─ action_exec.py
+│  ├─ archive/
+│  │  ├─ detect.py          # 魔数识别
+│  │  ├─ list_entries.py    # 清单 + GBK 修复
+│  │  └─ extract.py         # 安全解压
+│  ├─ storage/
+│  │  ├─ journal.py         # SQLite + 撤销栈
+│  │  └─ config.py          # YAML 读写 + 校验
+│  └─ ui/                   # PySide6 托盘与配置窗
+├─ tests/                   # 纯函数单测：模板渲染/冲突命名/完成态判定/乱码修复
+├─ probe.py                 # P0 只读探针
+└─ requirements.txt
+</pre>
+<p>---</p>
+<h2>10. 需要你确认的关键问题（按影响排序）</h2>
+<div class='tbl'><table><thead><tr><th scope="col">#</th><th scope="col">问题</th><th scope="col">为何影响设计</th><th scope="col">我的默认假设</th></tr></thead><tbody><tr><td data-label='#'>Q1</td><td data-label='问题'>归类主维度是**课程 / 班级 / 学号段 / 文件类型**？</td><td data-label='为何影响设计'>决定 dest 模板与正则提取组</td><td data-label='我的默认假设'>按「年-月 + 类型」为主，「课程」待你给课程名清单</td></tr><tr><td data-label='#'>Q2</td><td data-label='问题'>185 个历史文件要一次性整理吗？</td><td data-label='为何影响设计'>决定是否做「导入向导 + 存量预览」</td><td data-label='我的默认假设'>只处理新文件，存量走手动导入</td></tr><tr><td data-label='#'>Q3</td><td data-label='问题'>目标根目录放哪？是否在 OneDrive/网盘同步目录内？</td><td data-label='为何影响设计'>网盘同步会触发二次事件，需额外抑制</td><td data-label='我的默认假设'>`D:\课程材料\`，若在同步盘则加抑制层</td></tr><tr><td data-label='#'>Q4</td><td data-label='问题'>是否需要「按发件人/学生」区分？</td><td data-label='为何影响设计'>需读微信加密库，涉及授权与稳定性</td><td data-label='我的默认假设'>不做，按文件名提取学号姓名</td></tr><tr><td data-label='#'>Q5</td><td data-label='问题'>冲突时同名不同内容，保留双份还是留最新？</td><td data-label='为何影响设计'>决定 `dedupe_to_folder` vs `ask`</td><td data-label='我的默认假设'>保留双份，副本进 `_重复/`</td></tr><tr><td data-label='#'>Q6</td><td data-label='问题'>除微信外还要接管哪些来源？</td><td data-label='为何影响设计'>影响来源插件数量</td><td data-label='我的默认假设'>先只微信，其余留开关</td></tr><tr><td data-label='#'>Q7</td><td data-label='问题'>是否需要反向动作：把一批学生文件夹按班级压缩打包？</td><td data-label='为何影响设计'>属 `compress` 动作，工作量独立</td><td data-label='我的默认假设'>本期不做，P4 再说</td></tr><tr><td data-label='#'>Q8</td><td data-label='问题'>自动模式是否允许无人值守（开机即自动搬）？</td><td data-label='为何影响设计'>决定 ask 类冲突能否阻塞队列</td><td data-label='我的默认假设'>允许，但冲突默认改名不弹窗</td></tr></tbody></table></div>
+<p>---</p>
+<h2>11. 交付计划（本轮执行动作）</h2>
+<p>1. 按本文件生成 <code>FileTidy-开发方案.md</code>（完整正文，含 YAML 示例与流程图）</p>
+<p>2. 如需打印/评审版，同步生成 Word（<code>FileTidy-开发方案.docx</code>）</p>
+<p>3. 不写任何代码、不创建 <code>D:\课程材料</code>、不触碰微信目录任何文件</p>
+<p>&gt; 待你确认 §10 的 Q1–Q8 后，才进入 P0 探针实现。</p></div></body></html>
