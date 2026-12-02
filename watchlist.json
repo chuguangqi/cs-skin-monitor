@@ -119,19 +119,22 @@
       "cn_name": "千瓦武器箱",
       "market_hash_name": "Kilowatt Case",
       "category": "箱子",
-      "buff_goods_id": "956398"
+      "buff_goods_id": "956398",
+      "watch": true
     },
     {
       "cn_name": "反冲武器箱",
       "market_hash_name": "Revolution Case",
       "category": "箱子",
-      "buff_goods_id": "900464"
+      "buff_goods_id": "900464",
+      "watch": true
     },
     {
       "cn_name": "裂空武器箱",
       "market_hash_name": "Fracture Case",
       "category": "箱子",
-      "buff_goods_id": "781534"
+      "buff_goods_id": "781534",
+      "watch": true
     },
     {
       "cn_name": "命悬一线武器箱",
@@ -158,7 +161,8 @@
       "cn_name": "梦魇武器箱",
       "market_hash_name": "Dreams & Nightmares Case",
       "category": "箱子",
-      "buff_goods_id": "886606"
+      "buff_goods_id": "886606",
+      "watch": true
     },
     {
       "cn_name": "蛇噬武器箱",
@@ -212,7 +216,8 @@
       "cn_name": "AK-47 | 板岩",
       "market_hash_name": "AK-47 | Slate (Field-Tested)",
       "category": "步枪",
-      "buff_goods_id": "857550"
+      "buff_goods_id": "857550",
+      "watch": true
     },
     {
       "cn_name": "AK-47 | 精英之作",
