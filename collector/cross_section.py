@@ -189,6 +189,9 @@ def snapshot(conn, asof=None, src: str = "buff", platform: str = "buff",
                 "supply": None if f["cnt_chg_7d"] is None else -f["cnt_chg_7d"],
                 "basis": f["steam_basis_pct"],
                 "friction": None if f["friction_pct"] is None else -f["friction_pct"],
+                # 流动性原始数据（report 侧据此算评分与标签）
+                "sell_cnt": f.get("cnt_sell"),
+                "buy_cnt": f.get("cnt_buy"),
             },
             "_dev": _dev_recent(pairs, asof),
         })
