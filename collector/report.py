@@ -141,6 +141,15 @@ def _rank_table(res, limit: int = 12) -> str:
         peer = "—" if raw["peer"] is None else f"{-raw['peer'] * 100:+.1f}%"
         dem = "—" if raw["demand"] is None else f"{raw['demand']:.2f}"
         fr = "—" if r["friction_pct"] is None else f"{r['friction_pct']:.2f}pt"
+        # 流动性评分（从 raw 的 sell_cnt/buy_cnt 算）
+        sc = raw.get("sell_cnt") or 0
+        bc = raw.get("buy_cnt") or 0
+        if sc < 10:
+            liq_txt = f"{sc}/{bc} 极低"
+        elif sc < 50 or bc < 10:
+            liq_txt = f"{sc}/{bc} 偏低"
+        else:
+            liq_txt = f"{sc}/{bc} 充足"
         tags = "".join(f"<span class='tag warn'>{html.escape(t)}</span> " for t in r["flags"])
         trs.append(f"""
         <tr class="{'rk-top' if r['rank'] <= 3 else ''}">
@@ -154,6 +163,7 @@ def _rank_table(res, limit: int = 12) -> str:
           {_td("相对板块", peer, 'num')}
           {_td("买/卖", dem, 'num')}
           {_td("摩擦", fr, 'num')}
+          {_td("流动性", liq_txt, 'num')}
           {_td("标记", tags or '<span class="muted">—</span>', '')}
         </tr>""")
     deg = ""
@@ -167,7 +177,8 @@ def _rank_table(res, limit: int = 12) -> str:
   <div class="tw"><table>
     <thead><tr><th scope="col" class="num">#</th><th scope="col">标的</th><th scope="col" class="num">综合分</th>
     <th scope="col" class="num">现价</th><th scope="col" class="num">60 日分位</th><th scope="col" class="num">相对板块</th>
-    <th scope="col" class="num">买/卖</th><th scope="col" class="num">摩擦</th><th scope="col">标记</th></tr></thead>
+    <th scope="col" class="num">买/卖</th><th scope="col" class="num">摩擦</th>
+    <th scope="col" class="num">流动性</th><th scope="col">标记</th></tr></thead>
     <tbody>{''.join(trs)}</tbody>
   </table></div>
   <p class="hint">「综合分」= 六个信号在池内的等权百分位：自身估值分位（越低越好）、
