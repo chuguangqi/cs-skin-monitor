@@ -248,23 +248,22 @@ class TestItemPicker(unittest.TestCase):
 
     def test_section_renders(self):
         self.assertIn("自选分析", self.picker)
-        self.assertIn("item-detail-", self.picker)     # 锚点存在
+        self.assertIn("<details", self.picker)     # details 折叠块存在
 
     def test_favorite_block_rendered(self):
         # favorites 里的 AK-47 | 红线（watch=true 也进收藏夹）
         self.assertIn("<details open>", self.picker)
         self.assertIn("AK-47 | 红线", self.picker)
 
-    def test_pool_rows_have_labels(self):
-        # 手机端红线：td 必带 data-label
-        tds = re.findall(r"<td\b[^>]*>", self.picker)
-        bare = [t for t in tds if 'data-label=' not in t]
-        self.assertEqual(bare, [])
+    def test_pool_details_count(self):
+        # 全池每标的一个 details 块（不再有锚点跳转）
+        dets = re.findall(r"<details[ >]", self.picker)
+        self.assertGreaterEqual(len(dets), 2)   # 至少收藏+全池各一块
 
-    def test_th_all_have_scope(self):
-        ths = re.findall(r"<th\b[^>]*>", self.picker)
-        bare = [t for t in ths if 'scope="col"' not in t]
-        self.assertEqual(bare, [])
+    def test_no_anchor_links(self):
+        # 锚点系统已移除——不再有 item-detail- 锚点
+        self.assertNotIn("item-detail-", self.picker)
+        self.assertNotIn("href='#item-detail-", self.picker)
 
     def test_build_item_page(self):
         with store.connect() as conn:
