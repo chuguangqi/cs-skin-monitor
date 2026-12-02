@@ -125,6 +125,109 @@ def cmd_buy(args) -> int:
     return 0
 
 
+def _favorite_list() -> list:
+    """读 watchlist.json 的 favorites（容错：文件/键缺失返回空）。"""
+    import json
+    from pathlib import Path
+    p = Path(config.WATCHLIST_PATH or "watchlist.json")
+    if not p.exists():
+        return []
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data.get("favorites") if isinstance(data, dict) else []
+    except (ValueError, OSError):
+        return []
+
+
+def _favorite_save(names: list) -> None:
+    import json
+    from pathlib import Path
+    p = Path(config.WATCHLIST_PATH or "watchlist.json")
+    data = {}
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data["favorites"] = names
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def cmd_favorite(args) -> int:
+    """加收藏：写 watchlist.json favorites（幂等）。"""
+    names = _favorite_list()
+    if args.favorite in names:
+        print(f"[favorite]「{args.favorite}」已在收藏夹")
+        return 0
+    names.append(args.favorite)
+    _favorite_save(names)
+    print(f"[favorite] 已收藏：{args.favorite}（看板自选分析默认展开）")
+    return 0
+
+
+def cmd_unfavorite(args) -> int:
+    """取消收藏。"""
+    names = _favorite_list()
+    if args.unfavorite not in names:
+        print(f"[unfavorite]「{args.unfavorite}」不在收藏夹")
+        return 0
+    names.remove(args.unfavorite)
+    _favorite_save(names)
+    print(f"[unfavorite] 已取消收藏：{args.unfavorite}")
+    return 0
+
+
+def cmd_analyze_item(args) -> int:
+    """单标的深析页：池内直接分析；池外 resolve→入库→采集→生成深析页。"""
+    name = args.analyze_item
+    store.init_db()
+    with store.connect() as conn:
+        row = conn.execute(
+            "SELECT id FROM items WHERE cn_name = ? OR market_hash_name = ?",
+            (name, name),
+        ).fetchone()
+        if row is None:
+            # 池外：resolve_buff_ids 解析 goods_id → 入库
+            print(f"[analyze-item]「{name}」不在池内，尝试解析 BUFF goods_id ...")
+            import subprocess
+            wl = config.WATCHLIST_PATH or "watchlist.json"
+            r = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve().parents[1] /
+                                   "scripts" / "resolve_buff_ids.py"),
+                 "--watchlist", wl, "--add", name],
+                capture_output=True, text=True, timeout=120)
+            if r.returncode not in (0, 1):
+                print(f"[analyze-item] 解析失败: {r.stderr.strip()[:200]}")
+                return 1
+            print(r.stdout.strip()[-300:] or "[analyze-item] 解析完成")
+            store.init_db()
+            with store.connect() as c2:
+                row = c2.execute(
+                    "SELECT id FROM items WHERE cn_name = ? OR market_hash_name = ?",
+                    (name, name),
+                ).fetchone()
+            if row is None:
+                print(f"[analyze-item] 解析后仍未入库（名字不匹配："
+                      f"用英文全名如 AK-47 | Redline (Field-Tested)）")
+                return 1
+        item_id = row["id"]
+        # 采集该标的（幂等：重复跑只补最新点）
+        import argparse
+        fa = argparse.Namespace(only=name, limit=0, sources="buff",
+                                steam_limit=0, db=None, top=5, buckets=3,
+                                budget=None)
+        rc = cmd_fetch(fa)
+        if rc != 0:
+            print("[analyze-item] 采集失败，仍尝试生成深析页")
+        # 深析页
+        out = report.write_item(conn, item_id)
+    print(f"[analyze-item] 深析页已生成: {out}")
+    print(f"[analyze-item] 线上地址：Pages 部署后 docs/item/ 可访问")
+    return 0
+
+
 def cmd_sell(args) -> int:
     """卖出落账：关闭 open position，算净盈亏（扣双边费）写 realized_trades。"""
     name, price_s = args.sell
@@ -573,6 +676,9 @@ def cmd_selftest(args):
     if lab_n == 0:
         print("[assert] ✗ 标签未生成，检查 LABEL_SRC 是否与该源数据匹配")
         return 2
+    # 自选分析节（收藏夹块 + 全池选择器）渲染验证
+    picker_ok = "自选分析" in html and "<details open>" in html and "item-detail-" in html
+    print(f"[assert] 自选分析节: {'OK' if picker_ok else '✗ 缺失'}")
     print("[assert] ✓ 全部规则按预期命中，标签已生成")
     return rc
 
@@ -1304,6 +1410,13 @@ def main(argv=None):
                    help="卖出落账：--sell \"科林斯遗产\" 7.20（关闭持仓、记净盈亏）")
     p.add_argument("--sell-platform", default="buff",
                    help="--sell 的平仓平台（费率来源，默认 buff）")
+    p.add_argument("--favorite", metavar="标的",
+                   help="加收藏：--favorite \"科林斯遗产\"（看板自选分析默认展开）")
+    p.add_argument("--unfavorite", metavar="标的",
+                   help="取消收藏：--unfavorite \"科林斯遗产\"")
+    p.add_argument("--analyze-item", metavar="饰品名",
+                   help="单标的深析页：--analyze-item 科林斯遗产"
+                         "（池外任意饰品自动解析+采集，生成 docs/item/ 深析页）")
     args = p.parse_args(argv)
 
     args.sources = [s.strip() for s in args.sources.split(",") if s.strip()]
@@ -1314,6 +1427,12 @@ def main(argv=None):
         store.vacuum()
         print(f"[vacuum] 完成，当前 {store.db_size_mb()} MB")
         return 0
+    if args.favorite:
+        return cmd_favorite(args)
+    if args.unfavorite:
+        return cmd_unfavorite(args)
+    if args.analyze_item:
+        return cmd_analyze_item(args)
     if args.buy:
         return cmd_buy(args)
     if args.sell:
