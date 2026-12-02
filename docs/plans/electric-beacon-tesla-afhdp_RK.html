@@ -1,0 +1,167 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>electric beacon tesla afhdp RK</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>electric beacon tesla afhdp RK</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>实施方案：pc-cleanup-doctor（AI 垃圾清理 + 电脑卡顿排查）</h1>
+<p>&gt; 面向大众的 Windows 技能：清理 WorkBuddy / DeepSeek / 豆包 / 夸克 / 元宝 等 AI 工具的无用文件与系统垃圾，并用实测证据定位卡顿原因。</p>
+<p>&gt; 铁律：<b>默认只读，逐项确认后才动手，动手即进可回滚隔离区，永不永久删除。</b></p>
+<h2>0. 已确认的四项决策</h2>
+<div class='tbl'><table><thead><tr><th scope="col">决策</th><th scope="col">结论</th></tr></thead><tbody><tr><td data-label='决策'>覆盖范围</td><td data-label='结论'>AI 工具垃圾 + 系统通用垃圾 + 卡顿排查（全范围）</td></tr><tr><td data-label='决策'>执行安全</td><td data-label='结论'>体检出清单 → 用户逐项确认 → 移入隔离区（非永久删除）</td></tr><tr><td data-label='决策'>卡顿处置</td><td data-label='结论'>诊断 + 确认后可禁用指定自启动项 / 结束指定空转进程</td></tr><tr><td data-label='决策'>呈现形式</td><td data-label='结论'>对话式大白话引导 + 单文件可视化 HTML 报告</td></tr><tr><td data-label='决策'>分发定位</td><td data-label='结论'>打包成可分发给别人的版本（README + 图标 + 双语 frontmatter + zip）</td></tr><tr><td data-label='决策'>技能名</td><td data-label='结论'>`pc-cleanup-doctor`（已核对：现有 9 个用户级技能 + 25 个内置技能中无重名、无同类）</td></tr></tbody></table></div>
+<h2>1. 交付物文件树</h2>
+<p>根：<code>C:\Users\Administrator\.workbuddy\skills\pc-cleanup-doctor\</code></p>
+<pre>
+pc-cleanup-doctor/
+├── SKILL.md                        # frontmatter + 5 段正文，150–180 行（&lt;5k 词）
+├── README.md                       # 分发给别人用：装哪里、怎么触发、安全声明、能做什么/不做什么
+├── _icon.png                       # 256×256，分发版需要
+├── scripts/
+│   ├── pc-doctor.ps1               # 唯一入口：解析参数、点源 lib、分发子命令、映射退出码
+│   ├── selftest.ps1                # 语法自检 + absent/empty/blocked 三态构造 + 只读断言
+│   ├── lib/core.ps1                # Measure-TreeSize / Get-PathState / Test-CanDelete / Test-FileLocked / Write-JsonFile / Assert-InAllowlist
+│   ├── lib/scan.ps1                # Invoke-Scan、New-Plan
+│   ├── lib/diagnose.ps1            # Invoke-Diagnose + 11 条纯函数规则
+│   ├── lib/apply.ps1               # Move-ToQuarantine / Write-Manifest / Invoke-Restore / Disable-StartupItem / Stop-TargetProcess / Clear-RecycleBin
+│   ├── lib/report.ps1              # New-HtmlReport / New-MarkdownSummary（纯字符串拼接）
+│   └── data/
+│       ├── targets.psd1            # 清理目标白名单（核心内容资产，数据驱动）
+│       ├── guards.psd1             # 进程保护名单 / 禁清路径前缀 / 自启动保护名单
+│       └── thresholds.psd1         # 所有阈值集中
+├── references/
+│   ├── targets-catalog.md          # 每个目标的人话解释、实测体积、为什么可清、清完会怎样
+│   ├── triage-rules.md             # 11 条诊断规则的阈值推导、误判例外
+│   ├── safety-model.md             # 三级风险判定、隔离区取舍、回滚步骤、永不执行清单
+│   ├── report-schema.md            # 四份 JSON 字段表 + 退出码
+│   └── troubleshooting-ps51.md     # PS 5.1 全部坑
+└── assets/
+    └── report-template.html        # 单文件报告骨架（占位符替换，零外部依赖）
+</pre>
+<p>不写 <code>_meta.json</code> / <code>_skillhub_meta.json</code>（那是市场包落盘标记，本地技能带了会被当成市场包参与更新校验）。</p>
+<h2>2. SKILL.md frontmatter（已按校验规则核对）</h2>
+<pre>
+---
+name: pc-cleanup-doctor
+display_name: 电脑清理与卡顿排查
+display_name_en: PC Cleanup and Slowness Doctor
+description: 电脑清理与卡顿排查：只读扫描 AI 工具（WorkBuddy、DeepSeek、豆包、夸克、腾讯元宝）与系统产生的缓存、日志、更新安装包、崩溃转储，生成可释放空间清单与卡顿诊断结论，用户逐项确认后才清理，默认移入可回滚的隔离区而非永久删除。触发词：清理垃圾、C盘满了、磁盘空间不足、电脑卡、电脑变慢、开机慢、内存占用高、风扇一直转、AI工具占空间、豆包缓存、DeepSeek更新包、WorkBuddy日志太大、临时文件、回收站清理、电脑体检、电脑加速。
+description_zh: 只读体检 AI 工具与系统垃圾、诊断卡顿原因，逐项确认后移入可回滚隔离区清理。
+description_en: Read-only cleanup and slowness diagnosis for AI desktop apps and Windows junk, with per-item approval and a rollback-safe quarantine.
+examples_zh:
+  - &quot;电脑好卡，帮我看看&quot;
+  - &quot;C盘快满了，清一下垃圾&quot;
+  - &quot;豆包和 DeepSeek 占了十几个G，能清吗&quot;
+  - &quot;开机特别慢，是不是自启动太多了&quot;
+version: 1.0.0
+author: local
+category: system
+agent_created: true
+---
+</pre>
+<p>硬性约束（已读 <code>skill-creator/scripts/quick_validate.py</code> 源码核实）：</p>
+<li>文件必须以 <code>---</code> 开头，<b>不能有 UTF-8 BOM</b>；正则 <code>^---\n(.*?)\n---</code> 只认 LF 换行。</li>
+<li><code>name</code> 必须匹配 `^[a-z0-9-]+，不得首尾横线、不得连续双横线。</li>
+<li><code>description</code> 不得含 <code>&lt;</code> 或 <code>&gt;</code>；<code>re.search(r&#x27;description:\s*(.+)&#x27;)</code> <b>只取首行</b>，所以触发词必须写在单行里，不能用 <code>description: &gt;</code> 多行块。</li>
+<li>写盘一律 <code>[System.IO.File]::WriteAllText($p,$s,(New-Object System.Text.UTF8Encoding($false)))</code>（PS 5.1 的 <code>Out-File -Encoding utf8</code> 会写 BOM）。</li>
+<li>校验脚本 <code>read_text()</code> 走系统默认编码，中文 Windows 下可能报解码错；跑校验时加 <code>PYTHONUTF8=1</code>。</li>
+<h2>3. 脚本架构</h2>
+<h3>3.1 子命令</h3>
+<p>统一入口（<b>用 PowerShell 工具执行，不要从 Bash 调 powershell.exe——本机安全策略会拒</b>）：</p>
+<pre>
+powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill_dir&gt;\scripts\pc-doctor.ps1&quot; &lt;子命令&gt; [参数]
+</pre>
+<div class='tbl'><table><thead><tr><th scope="col">子命令</th><th scope="col">作用</th><th scope="col">关键参数</th><th scope="col">写盘</th></tr></thead><tbody><tr><td data-label='子命令'>`checkup`</td><td data-label='作用'>一键体检（scan + diagnose + report），大众主入口</td><td data-label='关键参数'>`-OutDir`（默认 `%USERPROFILE%\.workbuddy\reports\pc-doctor\&lt;yyyyMMdd-HHmmss&gt;`）、`-NoHtml`</td><td data-label='写盘'>只写报告目录</td></tr><tr><td data-label='子命令'>`scan`</td><td data-label='作用'>只读扫描 targets</td><td data-label='关键参数'>`-Category all\</td><td data-label='写盘'>system\</td></tr><tr><td data-label='子命令'>`plan`</td><td data-label='作用'>由 scan 生成分组计划（`approved=false`）</td><td data-label='关键参数'>`-ScanPath`、`-Include`、`-Exclude`</td><td data-label='写盘'>只写报告目录</td></tr><tr><td data-label='子命令'>`apply`</td><td data-label='作用'>确认后执行</td><td data-label='关键参数'>`-PlanPath`、`-Approve &lt;id,...&gt;\</td><td data-label='写盘'>all-safe`、`-Mode Quarantine\</td></tr><tr><td data-label='子命令'>`restore`</td><td data-label='作用'>按 manifest 回滚</td><td data-label='关键参数'>`-ManifestPath`、`-Items`、`-DryRun`</td><td data-label='写盘'>写回原路径</td></tr><tr><td data-label='子命令'>`diagnose`</td><td data-label='作用'>卡顿诊断（可单独跑）</td><td data-label='关键参数'>`-SampleSeconds 5`</td><td data-label='写盘'>只写报告目录</td></tr><tr><td data-label='子命令'>`report`</td><td data-label='作用'>由已有 JSON 重出报告</td><td data-label='关键参数'>`-ScanPath`、`-DiagnosePath`、`-OutFile`</td><td data-label='写盘'>只写报告目录</td></tr><tr><td data-label='子命令'>`startup`</td><td data-label='作用'>列自启动，可选禁用</td><td data-label='关键参数'>`-Disable &lt;id&gt;`、`-DryRun`</td><td data-label='写盘'>写隔离区备份</td></tr><tr><td data-label='子命令'>`selftest`</td><td data-label='作用'>自检</td><td data-label='关键参数'>—</td><td data-label='写盘'>仅 TEMP</td></tr></tbody></table></div>
+<h3>3.2 统一 JSON 信封</h3>
+<pre>
+{ &quot;schema&quot;:&quot;pc-doctor/1.0&quot;, &quot;command&quot;:&quot;scan&quot;, &quot;ts&quot;:&quot;2026-12-01T22:10:03+08:00&quot;,
+  &quot;host&quot;:{&quot;os&quot;:&quot;...&quot;,&quot;ps_version&quot;:&quot;5.1.26100&quot;,&quot;is_admin&quot;:true,&quot;user&quot;:&quot;...&quot;,&quot;computer&quot;:&quot;...&quot;},
+  &quot;status&quot;:&quot;ok|degraded|error&quot;,
+  &quot;warnings&quot;:[{&quot;code&quot;:&quot;ACCESS_DENIED&quot;,&quot;target_id&quot;:&quot;win_temp&quot;,&quot;path&quot;:&quot;...&quot;,&quot;detail&quot;:&quot;...&quot;}],
+  &quot;data&quot;:{ } }
+</pre>
+<p><code>scan.data.targets[]</code> 每项字段：<code>id / name / app / category / risk / state / path / bytes / files / dirs / deletable_bytes / need_admin / lock_owners / top_items / why / after_effect / evidence</code>。</p>
+<h3>3.3 路径状态六态（避免把&quot;不存在&quot;当错误）</h3>
+<div class='tbl'><table><thead><tr><th scope="col">state</th><th scope="col">判定</th><th scope="col">大众话术</th></tr></thead><tbody><tr><td data-label='state'>`absent`</td><td data-label='判定'>`Test-Path -LiteralPath` 为 false</td><td data-label='大众话术'>&quot;这台电脑没有这个目录&quot;，静默跳过</td></tr><tr><td data-label='state'>`empty`</td><td data-label='判定'>存在但 `files=0 且 dirs=0`</td><td data-label='大众话术'>&quot;是空的，不用清&quot;</td></tr><tr><td data-label='state'>`ready`</td><td data-label='判定'>有内容 + ACL 允许删 + 无占用</td><td data-label='大众话术'>可清理</td></tr><tr><td data-label='state'>`blocked`</td><td data-label='判定'>ACL 不足（需管理员）或被占用</td><td data-label='大众话术'>&quot;被程序占着 / 需要管理员&quot;</td></tr><tr><td data-label='state'>`partial`</td><td data-label='判定'>部分可清部分被占用</td><td data-label='大众话术'>&quot;能清一部分，建议先退出 XX&quot;</td></tr><tr><td data-label='state'>`error`</td><td data-label='判定'>枚举异常且非权限问题</td><td data-label='大众话术'>记 warning，不中断</td></tr></tbody></table></div>
+<p>占用检测不用 handle.exe：对目录内最大文件做零字节独占探测 <code>[System.IO.File]::Open($f,&#x27;Open&#x27;,&#x27;Read&#x27;,&#x27;None&#x27;)</code> 捕获 <code>IOException</code>；再用 <code>targets.psd1</code> 的 <code>lock_owners</code> 与 <code>Get-Process</code> 交叉验证（Edge 在跑就把 Edge 那批直接标 <code>blocked</code>，根本不去碰）。</p>
+<h3>3.4 退出码</h3>
+<p><code>0</code> 成功 / <code>1</code> 参数或未捕获异常 / <code>2</code> 完成但有跳过项（degraded）/ <code>3</code> 需管理员但当前未提权 / <code>4</code> 安全闸拒绝（含禁止路径、未确认、<code>approved=false</code>，<b>不重试</b>）/ <code>5</code> 执行阶段部分失败。</p>
+<h2>4. targets.psd1 数据驱动（核心设计）</h2>
+<p>用 <code>Import-PowerShellDataFile -LiteralPath</code> 读取（PS 5.1 原生支持，不执行代码，比 <code>.ps1</code> 配置安全）。字段：<code>id / name / app / category / paths / mode / risk / action / need_admin / keep_names / lock_owners / extensions / name_patterns / why / after_effect / evidence</code>。</p>
+<p><code>mode</code> 语义：<code>children</code>（只清目录内、保留目录壳，Temp 必须如此）/ <code>self</code>（连目录一起移走）/ <code>files-by-ext</code>（浅层匹配扩展名，避免扫进 <code>.workbuddy\projects</code>）/ <code>recyclebin</code> / <code>advise-only</code>。</p>
+<h3>4.1 safe 档（可放心清，实测约 6.3 GB）</h3>
+<div class='tbl'><table><thead><tr><th scope="col">id</th><th scope="col">路径</th><th scope="col">实测</th><th scope="col">说明</th></tr></thead><tbody><tr><td data-label='id'>`user_temp`</td><td data-label='路径'>`%LOCALAPPDATA%\Temp`</td><td data-label='实测'>1248.65MB / 11898 文件</td><td data-label='说明'>mode=children</td></tr><tr><td data-label='id'>`win_temp`</td><td data-label='路径'>`C:\Windows\Temp`</td><td data-label='实测'>208.62MB / 55 文件</td><td data-label='说明'>need_admin=true</td></tr><tr><td data-label='id'>`doubao_update`</td><td data-label='路径'>`...\Doubao\User Data\update`</td><td data-label='实测'>810.62MB / 1 文件</td><td data-label='说明'>单文件 810MB 安装包</td></tr><tr><td data-label='id'>`doubao_gecko`</td><td data-label='路径'>`...\Doubao\User Data\gecko_cache`</td><td data-label='实测'>233.64MB</td><td data-label='说明'>网页资源缓存</td></tr><tr><td data-label='id'>`doubao_hotfix`</td><td data-label='路径'>`...\Doubao\User Data\hot_fix`</td><td data-label='实测'>110.72MB</td><td data-label='说明'>旧版热更包</td></tr><tr><td data-label='id'>`doubao_webcache`</td><td data-label='路径'>`...\Doubao\User Data\Default\{Cache,Code Cache}`</td><td data-label='实测'>74.08MB</td><td data-label='说明'></td></tr><tr><td data-label='id'>`deepseek_updater`</td><td data-label='路径'>`%LOCALAPPDATA%\@deepseek-aidsh-desktop-updater`</td><td data-label='实测'>572.03MB / 5 文件</td><td data-label='说明'>installer.exe + pending\*.exe</td></tr><tr><td data-label='id'>`folia_updater`</td><td data-label='路径'>`%LOCALAPPDATA%\folia-major-updater`</td><td data-label='实测'>495.40MB</td><td data-label='说明'></td></tr><tr><td data-label='id'>`quark_updates`</td><td data-label='路径'>`...\Quark\User Data\updates`</td><td data-label='实测'>328.31MB</td><td data-label='说明'></td></tr><tr><td data-label='id'>`pip_cache`</td><td data-label='路径'>`%LOCALAPPDATA%\pip\cache`</td><td data-label='实测'>103.20MB</td><td data-label='说明'>建议 `pip cache purge`</td></tr><tr><td data-label='id'>`wb_logs`</td><td data-label='路径'>`%USERPROFILE%\.workbuddy\logs`</td><td data-label='实测'>500.07MB</td><td data-label='说明'>keep_names 保留当前活动日志（edge-sync.log 单文件 232MB）</td></tr><tr><td data-label='id'>`wb_traces`</td><td data-label='路径'>`.workbuddy\traces`</td><td data-label='实测'>73.28MB</td><td data-label='说明'></td></tr><tr><td data-label='id'>`wb_cache`</td><td data-label='路径'>`.workbuddy\cache` + `app\cache` + `app\CodeCache` + `app\Crashpad` + `plugins\cache`</td><td data-label='实测'>156.25MB</td><td data-label='说明'></td></tr><tr><td data-label='id'>`wb_root_junk`</td><td data-label='路径'>`.workbuddy` 根层</td><td data-label='实测'>20 个 epoch-marker、failover.json.*.tmp、*.bak-*</td><td data-label='说明'>mode=files-by-ext，浅层</td></tr><tr><td data-label='id'>`edge_cache`</td><td data-label='路径'>`...\Edge\User Data\Default\{Cache,Code Cache,GPUCache,Service Worker}`</td><td data-label='实测'>210.18MB</td><td data-label='说明'>lock_owners=msedge，在跑则 blocked</td></tr><tr><td data-label='id'>`win_logs` / `wer`</td><td data-label='路径'>`C:\Windows\Logs`、`ProgramData\...\WER`</td><td data-label='实测'>5.75MB</td><td data-label='说明'>需管理员</td></tr><tr><td data-label='id'>`sso_cef` / `d3d` / `thumbcache`</td><td data-label='路径'>14.08 / 3.54 / 25.12MB</td><td data-label='实测'></td><td data-label='说明'></td></tr></tbody></table></div>
+<h3>4.2 caution 档（要用户点头）</h3>
+<p>回收站（C: 149.82MB/1225、D: 0.36MB/24，走 <code>Clear-RecycleBin</code>，不可恢复）、<code>connectors-marketplace-sources</code> 193.65MB（可重下）、<code>doubao_sandbox_runtime\downloads</code> 149.40MB（<b>父目录 821MB 含必需 node.exe，只能清 downloads</b>）、<code>Prefetch</code> 20.02MB（删后头几天启动变慢）、<code>com.tencent.yuanbao</code> 67.24MB（混合）。</p>
+<h3>4.3 forbidden 档（必须出现在报告里，但只读不算清）</h3>
+<p><code>C:\Windows\Installer</code> 435.34MB（卸载/修复依赖）、<code>WinSxS</code>（只能 DISM）、<code>ms-playwright</code> 917.64MB（自动化浏览器二进制，<b>不是垃圾</b>）、<code>.workbuddy\{workspace,projects,blobs,file-history,security,storage,binaries,teleai-quota\state}</code>、<code>%APPDATA%\{Tencent 7147MB, kingsoft 3534MB, @deepseek-ai 23MB}</code>、<code>Doubao\User Data\{sdk_storage,aha,pip_runtime}</code>。</p>
+<p>&gt; forbidden 项必须展示：用户最常问&quot;腾讯那 7GB 能删吗&quot;，必须能回答&quot;不能，删了微信聊天记录就没了&quot;，而不是装作没看见。</p>
+<h2>5. 安全模型</h2>
+<h3>5.1 风险三级判定（机器可判）</h3>
+<li><b>safe</b>：内容 100% 由程序再生（缓存/临时/日志/更新包/转储）+ 不含用户输入 + 再生成本 &lt; 100MB 下载。</li>
+<li><b>caution</b>：有体积但再生需重下 &gt;100MB / 重新登录 / 首次启动明显变慢；或目录内混有必需文件只能清一部分。</li>
+<li><b>forbidden</b>：卸载/修复依赖、凭证/会话/计费台账、用户文档与聊天记录、程序运行二进制、系统组件库。</li>
+<h3>5.2 隔离区落 D 盘（关键取舍）</h3>
+<p>隔离区放 C 盘等于没清——把 4GB 从 <code>AppData</code> 挪到 <code>.workbuddy\reports</code> 一个字节都没腾出来。落点规则：</p>
+<pre>
+优先 D:\PC-Doctor-Quarantine\&lt;yyyyMMdd-HHmmss&gt;\   # D: 存在 &amp;&amp; 可写 &amp;&amp; 剩余 ≥ 待清量×1.2 &amp;&amp; 待清量 &gt; 200MB
+兜底 %USERPROFILE%\.workbuddy\reports\pc-doctor\&lt;ts&gt;\quarantine\
+</pre>
+<p>走 C 盘兜底时报告顶部必须写明：&quot;这次清掉的文件暂存在 C 盘，点『彻底删除』或 7 天后才真正腾出空间。&quot;并提供 <code>apply -PurgeQuarantine -OlderThan 7</code>（<code>Remove-Item</code> 仅允许作用于隔离区内部路径）。</p>
+<h3>5.3 manifest 回滚清单</h3>
+<p><code>&lt;batch&gt;\manifest.json</code>：<code>items[]{id,kind,method,src,dst,bytes,files,state,skipped,skip_reason,restored,ts}</code> + <code>startup_changes[]</code> + <code>process_kills[]</code> + <code>recycle[]</code>。</p>
+<p><code>restore</code> 只处理 <code>state in (done,partial) 且 restored=false</code>；还原前校验 <code>dst</code> 存在、<code>src</code> 未占用；<b>不覆盖</b>同名文件（改名为 <code>name.restored-&lt;ts&gt;</code>）。</p>
+<h3>5.4 必须二次确认 / 永不执行</h3>
+<p>二次确认：所有 <code>caution</code> 项、所有 <code>need_admin=true</code> 项、任何对 <code>blocked/partial</code> 的&quot;强行清&quot;。</p>
+<p>永不执行（代码硬拒绝，命中 <code>exit 4</code>）：永久删除非隔离区路径；手删 <code>WinSxS</code> / <code>C:\Windows\Installer</code> / <code>C:\Windows\System32\*</code>；写注册表&quot;优化项&quot;（只允许删 Run 键值且必须先 <code>reg export</code>）；<code>powercfg /h off</code>；结束保护名单进程；动 <code>%APPDATA%\Tencent</code>、<code>%APPDATA%\kingsoft</code>、用户文档/桌面/下载；清其他 SID 的回收站（只报体积）。</p>
+<p><code>Assert-InAllowlist</code>：manifest 里每个 <code>src</code> 前缀必须落在某个 targets 的 <code>paths</code> 展开值内，且不得命中 <code>guards.psd1</code> 的 <code>forbidden_prefixes</code>。</p>
+<h2>6. 卡顿诊断规则（11 条，全部可机器判定）</h2>
+<p>阈值集中 <code>thresholds.psd1</code>；先采一份快照（<code>Get-Process</code> + <code>Win32_Process</code> + <code>Win32_OperatingSystem</code> + <code>Win32_LogicalDisk</code>），再逐条跑纯函数。每条输出必须带 <code>evidence</code>（具体数字）与 <code>confidence: high|medium|low</code>；采不到的写&quot;未验证&quot;，不许编。</p>
+<div class='tbl'><table><thead><tr><th scope="col">#</th><th scope="col">规则</th><th scope="col">触发条件</th><th scope="col">一句话结论</th><th scope="col">动作</th></tr></thead><tbody><tr><td data-label='#'>1</td><td data-label='规则'>`cpu-idle-spin`</td><td data-label='触发条件'>`CPU/(elapsed×逻辑核) &gt; 0.08` 且 `WorkingSet &lt; 300MB` 且 `elapsed &gt; 3h`</td><td data-label='一句话结论'>&quot;有个程序在后台空转了 75 分钟，却只占 79MB 内存，纯粹在烧 CPU&quot;</td><td data-label='动作'>需确认（结束）</td></tr><tr><td data-label='#'>2</td><td data-label='规则'>`instance-pileup`</td><td data-label='触发条件'>按 `(Name,Path)` 分组实例 &gt; 3 且命令行不含 `--type=` 且不在 Electron/浏览器白名单</td><td data-label='一句话结论'>&quot;同一个程序开了 4 个，正常只要 1 个&quot;</td><td data-label='动作'>需确认</td></tr><tr><td data-label='#'>3</td><td data-label='规则'>`mem-pressure`</td><td data-label='触发条件'>`Free/Total &lt; 0.12` 或 `Free &lt; 1.5GB`</td><td data-label='一句话结论'>&quot;内存不够用，系统在拿硬盘当内存，所以会卡&quot;</td><td data-label='动作'>仅建议</td></tr><tr><td data-label='#'>4</td><td data-label='规则'>`mem-hog-app`</td><td data-label='触发条件'>按 Name 聚合 `WorkingSet &gt; 总内存×0.15`</td><td data-label='一句话结论'>&quot;光 WorkBuddy 就吃了 2.3GB&quot;</td><td data-label='动作'>仅建议</td></tr><tr><td data-label='#'>5</td><td data-label='规则'>`disk-tight`</td><td data-label='触发条件'>系统盘 `Free/Size &lt; 0.10` 或 `Free &lt; 20GB`</td><td data-label='一句话结论'>&quot;C 盘只剩 X GB，低于 10% 会明显变慢&quot;</td><td data-label='动作'>仅建议</td></tr><tr><td data-label='#'>6</td><td data-label='规则'>`startup-crowd`</td><td data-label='触发条件'>非 `Microsoft\Windows\*` 启动项 &gt; 6 且已提权</td><td data-label='一句话结论'>&quot;开机时这 7 个程序一起启动，抢硬盘和 CPU&quot;</td><td data-label='动作'>需确认（可恢复）</td></tr><tr><td data-label='#'>7</td><td data-label='规则'>`storage-sense-off`</td><td data-label='触发条件'>StoragePolicy `2048 != 1` 或 `01 != 1`</td><td data-label='一句话结论'>&quot;系统『自动清理临时文件』没开，垃圾只会越堆越多&quot;</td><td data-label='动作'>仅建议</td></tr><tr><td data-label='#'>8</td><td data-label='规则'>`fast-startup-dirty`</td><td data-label='触发条件'>`HiberbootEnabled=1` 且近 7 天有 `Kernel-Power 41/6008`</td><td data-label='一句话结论'>&quot;开了快速启动但有非正常关机，容易带着毛病开机&quot;</td><td data-label='动作'>仅建议</td></tr><tr><td data-label='#'>9</td><td data-label='规则'>`pagefile-small`</td><td data-label='触发条件'>系统盘无 pagefile 且他盘 `AllocatedBaseSize &lt; RAM×1.5`</td><td data-label='一句话结论'>&quot;虚拟内存只有 3GB，可你内存 16GB&quot;</td><td data-label='动作'>仅建议</td></tr><tr><td data-label='#'>10</td><td data-label='规则'>`crash-history`</td><td data-label='触发条件'>近 7 天 `1001/41/6008` 合计 &gt; 3 或 WER 归档 &gt; 3</td><td data-label='一句话结论'>&quot;这周系统崩过 X 次，可能不是垃圾问题，是驱动或硬件&quot;</td><td data-label='动作'>仅建议</td></tr><tr><td data-label='#'>11</td><td data-label='规则'>`disk-latency`</td><td data-label='触发条件'>`-SampleSeconds&gt;0` 时 `\PhysicalDisk(_Total)\Avg. Disk sec/Transfer` 均值 &gt; 0.025s（SSD）</td><td data-label='一句话结论'>&quot;硬盘响应偏慢，可能快满了或有坏块&quot;</td><td data-label='动作'>仅建议</td></tr></tbody></table></div>
+<p>本机预期：命中 1（qmlauncher 13244：4523s/79MB；12248：1117s/44MB）、4（WorkBuddy 2380MB=15.1%）、6（7 项）、7（2048=0）；未命中 3（26.9% 可用）、5（39.5% 剩余）。</p>
+<h2>7. 自启动与进程动作</h2>
+<p><b>禁用自启动（按可恢复性选择手段）</b>：启动文件夹项 → <code>Move-Item</code> 到隔离区 <code>startup\</code>；Run 键 → <b>先 <code>reg export &quot;HKCU\...\Run&quot; &quot;&lt;batch&gt;\startup\HKCU-Run.reg&quot; /y</code> 再 <code>Remove-ItemProperty</code></b>（只动一个值，恢复就一条 <code>reg import</code>）；任务计划 → <code>Export-ScheduledTask</code> 存 xml 后 <code>Disable-ScheduledTask</code>（禁用不删）；服务 → 记录原 StartMode 后 <code>Set-Service -StartupType Manual</code>。</p>
+<p><b>进程保护名单（<code>guards.psd1</code> → <code>process_protect</code>，命中即 <code>exit 4</code>）</b>：</p>
+<p><code>System, Idle, Registry, Memory Compression, smss, csrss, wininit, winlogon, services, lsass, svchost, dwm, explorer, sihost, fontdrvhost, ctfmon, LogonUI, audiodg, MsMpEng, SecurityHealthService, NisSrv, WUDFHost, spoolsv, SearchIndexer, TrustedInstaller, sppsvc, RtkAudUService, ShellExperienceHost, StartMenuExperienceHost, TextInputHost, ApplicationFrameHost</code></p>
+<p>三条动态规则：</p>
+<p>1. <b>绝不结束当前进程链</b>——<code>$PID</code> 及其所有祖先（<code>Win32_Process.ParentProcessId</code> 回溯到 4）。技能跑在 WorkBuddy 里，杀了宿主等于自杀。</p>
+<p>2. <b>绝不结束 <code>Name -match &#x27;workbuddy&#x27;</code></b>。</p>
+<p>3. <b>绝不结束 <code>Path</code> 在 System32/SysWOW64 下的进程</b>。</p>
+<p>结束流程：<code>CloseMainWindow()</code> 等 2s → 仍存活且用户已 <code>-Approve</code> 该 pid → <code>Stop-Process -Force</code> → 写 <code>process_kills</code> 并提示&quot;若是被别的软件拉起来的，重启后可能自己回来&quot;。不批量杀、不按内存排序杀。</p>
+<p>自启动建议（本机 7 项）：<code>RtkAudUService</code> 保护不禁（Realtek 音频）；<code>Ollama</code> / <code>Autodesk Desktop App</code> / <code>ToolKnitDesktop</code> / <code>GenuineService</code> 可禁；<code>小米电脑管家</code> / <code>QQPCTray</code> 需用户明确要求。</p>
+<h2>8. HTML 报告</h2>
+<p>生成方式：<code>report.ps1</code> 纯字符串拼接（<code>-f</code> / <code>-replace</code> 占位符），内联 <code>&lt;style&gt;</code>，<b>零外部依赖</b>（无 CDN、无 <code>&lt;script src&gt;</code>、无字体外链），交互只用原生 <code>&lt;details&gt;/&lt;summary&gt;</code>，保证断网/发微信/拷手机都能看。约 60–120KB。写入用 <code>WriteAllText + UTF8Encoding($false)</code>，固定 <code>&lt;meta charset=&quot;utf-8&quot;&gt;</code>，动态文本过 <code>[System.Net.WebUtility]::HtmlEncode()</code>。</p>
+<p>首屏一屏讲清：</p>
+<pre>
+电脑体检报告                      2026-12-01 22:10 · 只读生成，未删除任何文件
+&quot;你的电脑不算慢：C 盘还剩 57.8GB。真正拖慢你的是 2 个后台空转的程序；
+ 另外有 6.3GB 垃圾可以清。&quot;
+[可以放心清 5.8GB / 2.0万文件] [要你点头的 0.4GB] [我碰都没碰的 12.1GB]
+内存 [████████████████░░░░] 73%   C 盘 [████████████░░░░░░░░] 39% 剩余
+</pre>
+<p>下方 <code>&lt;details&gt;</code> 折叠区：① 能清的东西（名称/大小/文件数/所属软件/清了会怎样）② 不建议清与保护项（每条带&quot;为什么不能删&quot;）③ 卡顿发现（现象→证据→建议→置信度）④ 开机自启动表 ⑤ 我跳过的（空目录、未安装的软件、需管理员未提权的）⑥ 页脚（隔离区路径 + 回滚命令 + schema 版本）。</p>
+<p>配色：风险只用三档绿 <code>#1a7f37</code> / 橙 <code>#bf6a02</code> / 灰 <code>#6b7280</code>，<b>不用红</b>（红会让用户以为中毒）；字号 ≥14px，浅色背景，表格斑马纹，数字一律带 GB/MB 单位。</p>
+<h2>9. 对话式引导 7 步（全大白话，不出现内部术语）</h2>
+<div class='tbl'><table><thead><tr><th scope="col">步</th><th scope="col">说什么</th><th scope="col">问什么</th></tr></thead><tbody><tr><td data-label='步'>1 开场</td><td data-label='说什么'>&quot;我先看看你电脑里被什么占了地方。**全程只看不改**，大概一分钟。&quot;</td><td data-label='问什么'>现在方便吗</td></tr><tr><td data-label='步'>2 播报</td><td data-label='说什么'>&quot;C 盘剩 57.8GB 不算紧张；内存用了 73% 有点高。在豆包、DeepSeek、夸克里找到 **6.3GB 没用的旧文件**。&quot;</td><td data-label='问什么'>—</td></tr><tr><td data-label='步'>3 分档</td><td data-label='说什么'>&quot;分了三堆：能放心清的 5.8GB、要你点头的 0.4GB、碰都不能碰的（你的聊天记录和程序文件）。&quot;</td><td data-label='问什么'>要看清单吗</td></tr><tr><td data-label='步'>4 勾选</td><td data-label='说什么'>只列 top 3–5（豆包旧更新包 810MB / DeepSeek 安装包 572MB / 临时文件 1.2GB），&quot;其余我先留着&quot;</td><td data-label='问什么'>先清这几项行吗</td></tr><tr><td data-label='步'>5 卡顿</td><td data-label='说什么'>&quot;看到两个嫌疑：一个后台程序空转了 75 分钟，还有 7 个程序跟着开机一起启动。要不要把 XX 的开机自启关掉？随时能开回来。&quot;</td><td data-label='问什么'>关哪个 / 都不动</td></tr><tr><td data-label='步'>6 执行回执</td><td data-label='说什么'>&quot;清完了，**腾出 4.2GB**。原文件没删，在 `D:\PC-Doctor-Quarantine\20261201-221000\`，7 天内想找回来跟我说。&quot;</td><td data-label='问什么'>—</td></tr><tr><td data-label='步'>7 交付报告</td><td data-label='说什么'>&quot;给你一份报告，双击就能打开，写了我动了什么、没动什么、为什么。&quot;</td><td data-label='问什么'>—</td></tr></tbody></table></div>
+<p>异常话术：需管理员→&quot;这几项要管理员权限，其他的我能清，先把这些跳过？&quot;；被占用→&quot;Edge 正开着，缓存动不了，你把它完全退出（含托盘）我再试一次&quot;；被安全闸拦→&quot;这操作被我自己的规则拦住了（它在系统目录里），我不做&quot;；全空→&quot;这台电脑挺干净的，没找到值得清的东西，卡的话我们看别的原因&quot;。</p>
+<h2>10. PowerShell 5.1 坑（写进 troubleshooting-ps51.md）</h2>
+<p>1. <code>Get-ChildItem -Include *.log</code> <b>被忽略</b> → 用 <code>Where-Object { $_.Extension -in @(&#x27;.log&#x27;,&#x27;.dmp&#x27;,&#x27;.tmp&#x27;) }</code></p>
+<p>2. 回收站<b>不能用 <code>Shell.Application</code> COM</b>（本机安全策略拦）→ 遍历 <code>X:\$RECYCLE.BIN\&lt;SID&gt;</code>（<code>$I*</code> 计数、<code>$R*</code> 求和）；清理用 <code>Clear-RecycleBin -Force</code>，手工删时<b>先 <code>$R*</code> 后 <code>$I*</code></b></p>
+<p>3. 无 <code>[System.IO.EnumerationOptions]</code> → <code>[System.IO.Directory]::EnumerateFiles($p,&#x27;*&#x27;,AllDirectories)</code>；11898 文件用 <code>Get-ChildItem -Recurse</code> 会慢 3–5 倍</p>
+<p>4. BOM 致 frontmatter 校验失败 / HTML 乱码 → <code>WriteAllText + UTF8Encoding($false)</code></p>
+<p>5. <code>ConvertTo-Json</code> 把中文转 <code>\uXXXX</code> → JSON 合法可接受，但不要拿它拼 HTML</p>
+<p>6. <code>Get-Item D:\pagefile.sys</code> 报不存在 → <code>Get-ChildItem &#x27;D:\&#x27; -Force | Where-Object Name -match &#x27;pagefile&#x27;</code></p>
+<p>7. 提权会话掩盖真实权限问题 → 权限只信 ACL（<code>Test-CanDelete</code> 查 <code>(Get-Acl).Access</code> 有无 Delete/DeleteSubdirectoriesAndFiles），不信&quot;试删报错&quot;</p>
+<p>8. <code>C:\Windows\Temp</code> 的 Users 只有 CreateFiles/AppendData、<b>无 Delete</b> → 直接判 <code>need_admin=true</code>，别试删</p>
+<p>9. Temp 类必须 <code>mode=children</code>，删了目录壳某些程序会报错</p>
+<p>10. 空目录/不存在目录不能当错误 → <code>absent</code>/<code>empty</code> 走正常分支，不计 <code>failed</code></p>
+<p>11. 长路径 &gt;260 → .NET 调用加 <code>\\?\</code>（<code>Get-ChildItem</code> 不支持）</p>
+<p>12. 别从 Bash 调 <code>powershell.exe</code>（本机被安全策略拒），用 PowerShell 工具</p>
+<p>13. 正在写的活动日志用 <code>keep_names</code> 保留，只清 <code>.old.log</code> 与历史目录</p>
+<h2>11. 验收用例</h2>
+<div class='tbl'><table><thead><tr><th scope="col">#</th><th scope="col">用例</th><th scope="col">期望</th></tr></thead><tbody><tr><td data-label='#'>A1</td><td data-label='用例'>真机 `scan`</td><td data-label='期望'>条目数 = targets 条数；`crashdumps=empty`、`genieworkbuddy_updater=empty`、`hiberfil=absent`、Chrome 目标不出现；`exit 0/2`</td></tr><tr><td data-label='#'>A2</td><td data-label='用例'>非管理员会话 `scan`</td><td data-label='期望'>`win_temp.need_admin=true` + `warnings` 含 `ACCESS_DENIED`，`status=degraded`，`exit 2`</td></tr><tr><td data-label='#'>A3</td><td data-label='用例'>`plan`</td><td data-label='期望'>`safe_bytes` 落在 4.0–7.0GB；forbidden 项全部出现在 targets 且 `action=advise-only`</td></tr><tr><td data-label='#'>A4</td><td data-label='用例'>`apply -DryRun -Approve all-safe`</td><td data-label='期望'>文件系统零变化（前后快照一致），`exit 0`，打印&quot;将移动 X 项 / Y GB&quot;</td></tr><tr><td data-label='#'>A5</td><td data-label='用例'>`apply` 后 `restore`</td><td data-label='期望'>原路径恢复，字节差 &lt; 1%</td></tr><tr><td data-label='#'>A6</td><td data-label='用例'>把 plan 的 `src` 注入 `C:\Windows\System32\config`</td><td data-label='期望'>`exit 4`，manifest 不生成，零动作</td></tr><tr><td data-label='#'>A7</td><td data-label='用例'>`diagnose`</td><td data-label='期望'>命中 `cpu-idle-spin`（qmlauncher 13244）；WorkBuddy 4 进程**不**命中 `instance-pileup`；`mem-pressure` 未命中；每条含 evidence</td></tr><tr><td data-label='#'>A8</td><td data-label='用例'>`report`</td><td data-label='期望'>HTML 中 `http://`/`https://`/`&lt;script src` 计数 = 0；含 `&lt;meta charset=&quot;utf-8&quot;&gt;`；&gt; 20KB；GBK 环境打开中文正常</td></tr><tr><td data-label='#'>A9</td><td data-label='用例'>语法自检</td><td data-label='期望'>每个 `.ps1` 过 `[Parser]::ParseFile`，`$errs.Count -eq 0`</td></tr><tr><td data-label='#'>A10</td><td data-label='用例'>只读性</td><td data-label='期望'>`scan` 前后 `.workbuddy\{logs,traces,cache,projects,workspace}` 的 `(文件数,总字节,最大 LastWriteTime)` 三元组完全一致</td></tr><tr><td data-label='#'>A11</td><td data-label='用例'>校验</td><td data-label='期望'>`PYTHONUTF8=1 python quick_validate.py &lt;技能目录&gt;` 输出 `Skill is valid!`</td></tr></tbody></table></div>
+<h2>12. 实施顺序</h2>
+<div class='tbl'><table><thead><tr><th scope="col">步</th><th scope="col">内容</th><th scope="col">依赖</th><th scope="col">并行</th></tr></thead><tbody><tr><td data-label='步'>1</td><td data-label='内容'>建目录骨架 + `targets.psd1` / `guards.psd1` / `thresholds.psd1`（**数据先行**）</td><td data-label='依赖'>—</td><td data-label='并行'>否</td></tr><tr><td data-label='步'>2</td><td data-label='内容'>`lib/core.ps1`（7 个基础函数）</td><td data-label='依赖'>1</td><td data-label='并行'>否</td></tr><tr><td data-label='步'>3</td><td data-label='内容'>`lib/scan.ps1` + `pc-doctor.ps1` 入口 + 退出码 + `selftest.ps1` 三态</td><td data-label='依赖'>2</td><td data-label='并行'>与 4 并行</td></tr><tr><td data-label='步'>4</td><td data-label='内容'>`lib/diagnose.ps1`（11 条纯函数规则）</td><td data-label='依赖'>2</td><td data-label='并行'>与 3 并行</td></tr><tr><td data-label='步'>5</td><td data-label='内容'>`lib/apply.ps1`（隔离区选择 / Move / manifest / restore / startup / 结束进程）</td><td data-label='依赖'>2 + 3 的 JSON 信封</td><td data-label='并行'>与 6 并行</td></tr><tr><td data-label='步'>6</td><td data-label='内容'>`lib/report.ps1` + `assets/report-template.html`</td><td data-label='依赖'>3、4 字段定稿</td><td data-label='并行'>与 5 并行</td></tr><tr><td data-label='步'>7</td><td data-label='内容'>`SKILL.md` + 5 篇 references + `README.md`</td><td data-label='依赖'>3–6 全部（命令签名与 schema 已冻结）</td><td data-label='并行'>否</td></tr><tr><td data-label='步'>8</td><td data-label='内容'>`_icon.png` + 真机跑 A1–A11 + 打 zip</td><td data-label='依赖'>7</td><td data-label='并行'>否</td></tr></tbody></table></div>
+<p><code>targets.psd1</code> 排第 1：它是唯一&quot;内容型资产&quot;，逻辑全围绕它；先冻结数据，3 和 4 才能并行而不互改结构。</p>
+<p><code>SKILL.md</code> 排第 7：命令表必须与真实参数一致，先写必然返工；参考 teleai-quota（57 行）与 data-visual（181 行）的密度，控制在 150–180 行。</p>
+<h2>13. 关键取舍备忘</h2>
+<li><b>用隔离区而非直接删</b>：默认动作必须可撤销，大众第一次误删就再也不用这技能了。</li>
+<li><b>隔离区落 D 盘</b>：放 C 盘等于没清。</li>
+<li><b>禁用自启动只动一个 Run 值 + reg export</b>：不做&quot;优化大师式&quot;批量改键。</li>
+<li><b>杀进程前排除当前进程祖先链</b>：技能跑在 WorkBuddy 里，杀宿主等于自杀。</li>
+<li><b>targets 数据化</b>：软件目录名一年改三次，逻辑不该跟着改。</li>
+<li><b>报告不用图表库</b>：要能离线双击打开、能发微信。</li>
+<li><b>forbidden 项必须进报告</b>：能回答&quot;那 7GB 为什么不能删&quot;才是可信的技能。</li></div></body></html>
