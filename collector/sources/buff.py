@@ -65,6 +65,18 @@ def _pick_info(data: dict, goods_id: str) -> dict:
     return data
 
 
+def _steam_cny(raw: dict):
+    """从 raw.data.goods_info 取 steam_price_cny（值级转换）。
+
+    注意不能复用 _num——那个接收键名再查 info；这里拿到的是值。
+    """
+    v = (raw.get("goods_info") or {}).get("steam_price_cny")
+    try:
+        return float(v) if v not in (None, "", "0") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def fetch_one(session: requests.Session, goods_id: str) -> dict:
     """GET /api/market/goods/info 一次拿到在售最低价、求购最高价、在售/求购量。"""
     r = session.get(
@@ -111,6 +123,12 @@ def fetch_one(session: requests.Session, goods_id: str) -> dict:
         "buy_max": _num("buy_max_price"),
         "sell_cnt": _int("sell_num"),
         "buy_cnt": _int("buy_num"),
+        # Steam 参考价（BUFF 转引）：Steam 直连被风控时的间接 Steam 数据源。
+        # steam_price_cny 是人民币口径（Steam CN 市场），直接可当 steam 快照用。
+        # 注意它不在 info 顶层（新结构价格铺顶层），在 goods_info（单数）子对象里——
+        # info 里没有就回 raw.data.goods_info 取。
+        "steam_price_cny": (_num("steam_price_cny")
+                            or _steam_cny(raw)),
     }
 
 
