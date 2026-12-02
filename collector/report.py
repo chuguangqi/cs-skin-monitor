@@ -8,6 +8,7 @@
 """
 import html
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import (compare, config, cross_section, eventcal, ev, fees, icons,
                indicators, rental, smallcap, store)
@@ -256,6 +257,242 @@ def _positions_section(conn) -> str:
         head = ('<p class="muted empty">还没有持仓记录。'
                 '买入用 --buy \"标的\" 价格，卖出用 --sell \"标的\" 价格。</p>')
     return '<h2 id="positions">持仓账本</h2>' + head + "".join(out)
+
+
+# ---------------------------------------------------------------- 自选分析
+# favorites 从 watchlist.json 读（收藏夹）；自选分析节与单标的深析页共用
+# _item_full_assembly 组装——「选中即全套分析」在服务端渲染，浏览器零 JS。
+
+
+def _item_full_assembly(conn, item_id: int, pos=None) -> str:
+    """单个标的的全套分析块：K 线判定 + 涨跌预测 + 信号历史 + 流动性 + 持仓。
+
+    复用既有分析函数（kline.buy_verdict / predict.predict / indicators），
+    逻辑与 #kline、#predict 节同源——自选视图不另立口径。
+    """
+    from . import kline
+    from .forecast import predict
+
+    row = conn.execute(
+        "SELECT i.* FROM items i WHERE i.id = ?", (item_id,)).fetchone()
+    if row is None:
+        return ""
+    name = html.escape(row["cn_name"] or row["market_hash_name"])
+
+    # 取数（60 日窗口，LABEL_SRC 口径——与预测节一致）
+    pts = []
+    for r in store.history(conn, item_id, config.LABEL_SRC, days=60):
+        p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+        if p:
+            from . import pump
+            pts.append((pump._parse(r["ts"]), float(p),
+                        r["sell_cnt"], r["buy_cnt"]))
+    st = indicators.compute(conn, item_id, src=config.LABEL_SRC) or {}
+
+    out = [f"<h3>{name}</h3>"]
+    if not pts:
+        out.append("<p class='muted empty'>历史数据不足，采集积累中。</p>")
+        return "".join(out)
+
+    # K 线判定行
+    v = kline.buy_verdict(pts)
+    if v:
+        dmap = {"可买入": "买入", "不建议买入": "回避",
+                "观望": "观望", "偏多·观望": "偏多", "偏空·观望": "偏空"}
+        vtxt = dmap.get(v["verdict"], v["verdict"])
+        out.append(
+            f"<p><b>K线判定：{vtxt}</b>（{v['score']:+.0f} 分）｜"
+            f"区间 ¥{v['lo']:.2f}–¥{v['hi']:.2f}｜{v['points']} 点</p>")
+        svg = kline.candle_svg(v["candles"], title=name)
+        out.append(f"<div class='tbl'>{svg}</div>")
+
+    # 涨跌预测行
+    pr = predict.predict(pts)
+    if pr:
+        dmap2 = {"up": "看涨", "down": "看跌", "flat": "横盘"}
+        f = pr["factors"]
+        def _pct1(x, dec=1):
+            return f"{x:+.{dec}f}%" if x is not None else "—"
+        out.append(
+            f"<p>涨跌预测：<b>{dmap2[pr['direction']]}</b>｜"
+            f"动量 {_pct1(f['momentum_24h'])}｜60日位置 "
+            f"{_pct1(f['revert_pos_pct'], 0).lstrip('+') if f['revert_pos_pct'] is not None else '—'}"
+            f"｜在售 {_pct1(f['supply_chg_24h'], 0)}｜求购 {_pct1(f['buy_chg_24h'], 0)}"
+            f"｜{pr['confidence']}（{pr['points']} 点）</p>")
+
+    # 流动性卡
+    out.append(
+        f"<p>流动性：<b>{st.get('liquidity_flag', '—')}</b>"
+        f"（评分 {st.get('liquidity_score', '—')}/100）｜"
+        f"在售 {st.get('sell_cnt', '—')} / 求购 {st.get('buy_cnt', '—')}"
+        f"｜现价 ¥{st.get('last', '—')}</p>")
+
+    # 持仓浮动（有持仓时）
+    if pos and pos.get("buy_price"):
+        pnl = (st.get("last", 0) / pos["buy_price"] - 1) * 100             if st.get("last") else None
+        pnl_txt = f"{pnl:+.1f}%" if pnl is not None else "—"
+        lock = (pos.get("trade_lock_until") or "—")[:10]
+        out.append(
+            f"<p>持仓：成本 ¥{pos['buy_price']:.2f} → 现价 "
+            f"¥{st.get('last', '—')}，浮动 <b>{pnl_txt}</b>｜冷却至 {lock}</p>")
+
+    # 信号历史
+    sigs = store.recent_signals_by_item(conn, item_id, limit=10)
+    if sigs:
+        rows = "".join(
+            f"<tr><td data-label='时间'>{s['ts'][:16]}</td>"
+            f"<td data-label='规则'>{html.escape(s['rule'])}</td>"
+            f"<td data-label='级别'>{html.escape(s['level'])}</td>"
+            f"<td data-label='内容'>{html.escape(s['message'])}</td></tr>"
+            for s in sigs)
+        out.append('<p class="n">信号历史（最近 10 条）</p>'
+                   '<div class="tbl"><table><thead><tr>'
+                   '<th scope="col">时间</th><th scope="col">规则</th>'
+                   '<th scope="col">级别</th><th scope="col">内容</th>'
+                   "</tr></thead><tbody>" + rows + "</tbody></table></div>")
+    return "".join(out)
+
+
+def _item_picker_section(conn) -> str:
+    """自选分析（#picker）：收藏夹全套块（默认展开）+ 全池精简行（锚点跳转）。
+
+    零 JS：收藏夹块用 <details open> 包裹可折叠；全池每行一个锚点，
+    点「展开分析」跳到页面底部预渲染的全套块（id=item-detail-<id>）。
+    favorites 从 watchlist.json 读（CLI --favorite 管理）。
+    """
+    import json
+    from pathlib import Path
+
+    wl = Path(config.WATCHLIST_PATH or "watchlist.json")
+    favorites = []
+    if wl.exists():
+        try:
+            data = json.loads(wl.read_text(encoding="utf-8"))
+            favorites = data.get("favorites") if isinstance(data, dict) else []
+            favorites = favorites or []      # 键存在但值为 null 时容错
+        except (ValueError, OSError):
+            favorites = []
+
+    items = store.active_items(conn)
+    fav_ids = set()
+    rows_all = []
+    for it in items:
+        st = indicators.compute(conn, it["id"], src=config.LABEL_SRC)
+        if not st:
+            continue
+        from . import kline
+        from .forecast import predict
+        pts = []
+        for r in store.history(conn, it["id"], config.LABEL_SRC, days=60):
+            p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+            if p:
+                from . import pump
+                pts.append((pump._parse(r["ts"]), float(p),
+                            r["sell_cnt"], r["buy_cnt"]))
+        v = kline.buy_verdict(pts) if pts else None
+        pr = predict.predict(pts) if pts else None
+        dmap = {None: "—", "up": "看涨", "down": "看跌", "flat": "横盘"}
+        rows_all.append({
+            "id": it["id"], "name": it["cn_name"] or it["market_hash_name"],
+            "px": st.get("last"), "verdict": (v or {}).get("verdict", "—"),
+            "liq": st.get("liquidity_flag", "—"),
+            "score": st.get("liquidity_score", "—"),
+            "direction": (pr or {}).get("direction"),
+        })
+        cn = it["cn_name"] or ""
+        # sqlite3.Row 不支持 .get()——下标容错
+        try:
+            is_watch = bool(it["watch"])
+        except (KeyError, IndexError, TypeError):
+            is_watch = False
+        if cn in favorites or is_watch:
+            fav_ids.add(it["id"])
+
+    head = ('<h2 id="picker">自选分析</h2>'
+            '<p class="hint">收藏夹里的标的自动出全套分析（K 线判定 + 涨跌预测 + '
+            '信号历史 + 流动性 + 持仓）。全池列表点「展开分析」跳到该标的'
+            '的全套块。收藏用 --favorite / --unfavorite 命令管理。</p>')
+
+    # 收藏夹全套块
+    fav_html = ""
+    if fav_ids:
+        blocks = []
+        for r in rows_all:
+            if r["id"] not in fav_ids:
+                continue
+            pos = None
+            p = conn.execute("SELECT * FROM positions WHERE item_id = ?",
+                            (r["id"],)).fetchone()
+            if p:
+                pos = dict(p)
+            blocks.append(_item_full_assembly(conn, r["id"], pos))
+        fav_html = ("".join(f"<details open><summary>{html.escape(r['name'])}"
+                            "</summary>{b}</details>"
+                            for r, b in zip([x for x in rows_all if x["id"] in fav_ids],
+                                           blocks))
+                     if blocks else
+                     "<p class='muted empty'>收藏夹是空的——运行 "
+                     "--favorite 加上标的名即可。</p>")
+
+    # 全池精简行 + 锚点
+    trs = []
+    for r in rows_all:
+        anchor = f"item-detail-{r['id']}"
+        trs.append(
+            f"<tr><td data-label='标的'><a href='#{anchor}'"
+            f">{html.escape(r['name'])}</a></td>"
+            f"<td data-label='现价'>¥{r['px']:,.2f}</td>"
+            f"<td data-label='K线判定'>{html.escape(str(r['verdict']))}</td>"
+            f"<td data-label='流动性'>{html.escape(str(r['liq']))}"
+            f" {r['score']}</td>"
+            f"<td data-label='预测'>{dmap.get(r['direction'], '—')}</td></tr>")
+    pool_html = ("<div class='tbl'><table><thead><tr>"
+                 '<th scope="col">标的</th><th scope="col" class="num">现价</th>'
+                 '<th scope="col">K线判定</th><th scope="col">流动性</th>'
+                 '<th scope="col">预测</th></tr></thead><tbody>'
+                 + "".join(trs) + "</tbody></table></div>")
+
+    # 全池全套块（锚点目的地，懒渲染：只渲染有收藏的+前 10 个，其余行点进去
+    # 才显示——静态页无法按需加载，所以全量预渲染控制在收藏+少量）
+    detail_blocks = []
+    show_ids = fav_ids | {r["id"] for r in rows_all[:10]}
+    for r in rows_all:
+        if r["id"] not in show_ids:
+            continue
+        pos = None
+        p = conn.execute("SELECT * FROM positions WHERE item_id = ?",
+                         (r["id"],)).fetchone()
+        if p:
+            pos = dict(p)
+        detail_blocks.append(
+            f"<div id='item-detail-{r['id']}'>{_item_full_assembly(conn, r['id'], pos)}</div>")
+
+    return head + fav_html + pool_html + "".join(detail_blocks)
+
+
+def build_item(conn, item_id: int) -> str:
+    """单标的深析页（docs/item/<slug>.html）：全套分析 + 页面壳。
+
+    --analyze-item CLI 调用；任意饰品（含池外，CLI 先 resolve+采集）。
+    """
+    item = conn.execute("SELECT * FROM items WHERE id = ?",
+                        (item_id,)).fetchone()
+    if item is None:
+        raise ValueError(f"标的 {item_id} 不存在")
+    pos = conn.execute("SELECT * FROM positions WHERE item_id = ?",
+                       (item_id,)).fetchone()
+    body = _item_full_assembly(conn, item_id, dict(pos) if pos else None)
+    slug = "".join(c for c in (item["cn_name"] or item["market_hash_name"])
+                   if c.isalnum()) or f"item-{item_id}"
+    title = f"{item['cn_name'] or item['market_hash_name']} · 深析"
+    head = (f"<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+            f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            f"<title>{html.escape(title)}</title>"
+            f"<link rel='stylesheet' href='../style.css'></head><body>"
+            f"<div class='wrap'><p><a href='../'>← 返回看板</a></p>"
+            f"<h1>{html.escape(item['cn_name'] or item['market_hash_name'])}"
+            f" <span class='n'>深析页</span></h1>")
+    return head + body + "</div></body></html>"
 
 
 def _ev_section(res: dict, limit: int = 6) -> str:
@@ -922,6 +1159,9 @@ def build(conn) -> str:
     # 持仓账本（--buy/--sell 录入，浮动+已实现盈亏）
     positions_html = _positions_section(conn)
 
+    # 自选分析（收藏夹全套块 + 全池选择器）
+    picker_html = _item_picker_section(conn)
+
     # 租赁和横截面共用一份池内报价（px / cost / vol_14d），
     # smallcap.annotate 顺手把 14 天常规波动补上，grade 才有的比。
     rental_html = _rental_section(
@@ -963,6 +1203,7 @@ def build(conn) -> str:
     if 'id="ev"' in ev_html:
         jumps.append(("#ev", "期望值"))
     jumps.append(("#positions", "持仓账本"))
+    jumps.append(("#picker", "自选分析"))
     # 租赁节常驻（年化口径不依赖数据），锚点永远有效
     jumps.append(("#rental", "租赁"))
     # 微观监测与预测两节常驻（口径说明不依赖数据）
@@ -1188,6 +1429,8 @@ def build(conn) -> str:
 
   {positions_html}
 
+  {picker_html}
+
   {rental_html}
 
   {micro_html}
@@ -1231,6 +1474,20 @@ def build(conn) -> str:
     </details>
   </footer>
 </div></body></html>"""
+
+
+def write_item(conn, item_id: int) -> Path:
+    """单标的深析页写盘（docs/item/<slug>.html）。Pages 部署整个 docs/。"""
+    page = build_item(conn, item_id)
+    out_dir = Path(__file__).resolve().parents[1] / "docs" / "item"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    item = conn.execute("SELECT * FROM items WHERE id = ?",
+                        (item_id,)).fetchone()
+    slug = "".join(c for c in (item["cn_name"] or item["market_hash_name"])
+                   if c.isalnum()) or f"item-{item_id}"
+    out = out_dir / f"{slug}.html"
+    out.write_text(page, encoding="utf-8")
+    return out
 
 
 def write(conn) -> str:
