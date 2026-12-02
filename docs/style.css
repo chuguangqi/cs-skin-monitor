@@ -298,3 +298,54 @@ h1 .n { font-size:12px; color:var(--muted); font-weight:400; }
   /* SVG 走势图自适应（深析页/规划页里的 .tbl svg） */
   .doc-body .tbl svg, .tbl svg { width:100%; height:auto; max-height:200px; }
 }
+
+/* ---- 暗色模式（自动跟随系统偏好） ---- */
+@media (prefers-color-scheme:dark) {
+  :root {
+    --bg:#0d1117; --card:#161b22; --line:#30363d; --txt:#e6edf3; --muted:#8b949e;
+    --up:#f0883e; --down:#3fb950; --accent:#58a6ff;
+    --accent-light:#1a2a3a; --up-light:#2a1a0a; --down-light:#0a2a1a;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 2px 6px rgba(0,0,0,.2);
+    --shadow-lg:0 4px 16px rgba(0,0,0,.4), 0 1px 4px rgba(0,0,0,.2);
+    --shadow-hover:0 2px 8px rgba(0,0,0,.3), 0 4px 12px rgba(0,0,0,.2);
+  }
+  .top { background:rgba(13,17,23,.88); }
+  th { background:#1c2128; }
+  tbody tr:nth-child(even) { background:#131820; }
+  tbody tr:hover { background:#1a2330; }
+  .banner.warn { background:linear-gradient(135deg,#2a1a0a,#1e1208); border-color:#5a3a1a; }
+  .banner.bad { background:linear-gradient(135deg,#2a0a0a,#1e0808); border-color:#5a1a1a; }
+  .banner.ok { background:linear-gradient(135deg,#0a2a1a,#081e12); border-color:#1a5a2a; }
+  .tag.warn { background:#2a1a0a; border-color:#5a3a1a; }
+  .tag.ok { background:#0a2a2a; border-color:#1a5a5a; }
+  .tag.yes { background:#0a1a2a; border-color:#1a3a5a; }
+  .tag.stale { background:#1a1f25; }
+  .rk-top { background:linear-gradient(135deg,#1a2330,#162030); }
+  details[open] summary { background:linear-gradient(180deg,#1a2330,#161b22); }
+  code { background:rgba(88,166,255,.08); color:#79c0ff; border-color:rgba(88,166,255,.12); }
+  .doc-body pre { background:#0d1117; border-color:#30363d; }
+  .empty { background:#161b22; }
+}
+
+/* ---- 回到顶部悬浮按钮 ---- */
+#back-top { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); right:20px;
+            z-index:10; width:44px; height:44px; border-radius:50%;
+            background:var(--card); border:1px solid var(--line);
+            box-shadow:var(--shadow-lg); display:flex; align-items:center;
+            justify-content:center; font-size:20px; color:var(--accent);
+            text-decoration:none; opacity:0; pointer-events:none;
+            transition:opacity .3s, transform .3s; transform:translateY(10px); }
+#back-top.show { opacity:1; pointer-events:auto; transform:translateY(0); }
+#back-top:active { transform:scale(.92); }
+
+/* ---- 打印样式 ---- */
+@media print {
+  .top, .jump, #back-top { display:none !important; }
+  body { background:#fff; color:#000; font-size:12px; padding:0; }
+  .wrap { max-width:100%; }
+  details { break-inside:avoid; }
+  details summary { pointer-events:none; }
+  details:not([open]) .det-body { display:block !important; }
+  table { font-size:11px; }
+  h2 { page-break-after:avoid; }
+}
