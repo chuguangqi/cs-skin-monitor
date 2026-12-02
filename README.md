@@ -360,7 +360,23 @@ Steam 采集在两条网络路径上都被阻断，配了也白配：
 
 所以 collect.yml 的 `STEAM_LIMIT` 保持 0（每小时省 63 秒白等），熔断逻辑仍在——
 哪天出口变了把数值改回即可。**当前影响**：compare.quotes 只有 BUFF 一家报价，
-`#arb` 比价与挂刀信号实际休眠（需要 ≥2 个平台报价）。两条解锁路径：
+`#arb` 比价与挂刀信号实际休眠（需要 ≥2 个平台报价）。**Steam 侧解锁路径（Watt Toolkit，2026-12-02 就绪）**：Actions 出口被风控
+管不了，但**你自己的电脑**可以——装 Watt Toolkit（Steam++，steampp.net），
+启动后勾选「Steam 社区」加速，那台电脑就能直连 steamcommunity.com。然后：
+
+1. 把仓库克隆到那台电脑（或任意目录，脚本自包含）
+2. `pip install -r requirements.txt`
+3. `python scripts/steam_local_fetch.py`（默认采 10 个核心标的，
+   传参可改数量；脚本先直连探测 Steam，不通会提示检查加速开关）
+4. 采完把 `data/prices_steam_local.db` 发回对话——云端合并推回 GitHub，
+   看板 `#arb`、挂刀信号、Steam 侧 K 线自动吃到数据（按
+   item_id+ts+src 幂等合并，不覆盖 BUFF 快照）
+
+Watt Toolkit 加速的是安装它的电脑，帮不到 Actions 云端——所以 Steam 侧
+数据走「你电脑补采 → 云端合并」这条半自动路，频率你定（每天一次足够，
+Steam 价格变化本来就慢）。
+
+两条解锁路径：
 ① 换可用出口（家宽直连或可用代理）后重跑 `--fetch --sources steam`；
 ② 在 platforms.json 启用 UU/C5/IGXE 任一（需要对应平台凭据，本地 .env 目前只有
 BUFF_COOKIE）。两条路都不通之前，Steam 侧 K 线与挂刀信号不会产出数据——
