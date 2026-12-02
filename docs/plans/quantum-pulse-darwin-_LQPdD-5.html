@@ -1,0 +1,35 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>quantum pulse darwin  LQPdD 5</title><link rel='stylesheet' href='../style.css'></head><body><div class='wrap'><p><a href='../'>← 返回看板</a> <a href='index.html'>规划文档列表</a></p><h1>quantum pulse darwin  LQPdD 5</h1><p class='n'>cs-skin-monitor 规划文档 · 2026-12-02</p><h1>计划：接入网页端资源列表（浏览器自动化），替代截图快照</h1>
+<h2>背景与可行性结论（已实测）</h2>
+<li>API Key 直连不可行：<code>console.teleai.com.cn</code> 上 6 个候选 JSON 端点（resource/list、resourcePacks、order/list、quota、usage/summary、token-packs）全部返回 <code>text/html</code>（SPA 页面壳）；<code>api-maas.teleai.com.cn</code> 侧 7 个用量端点全部 404。官方文档确认用量只能控制台查看。</li>
+<li>真实可行路径：<b>Playwright 浏览器自动化</b>——用户登录一次控制台，我捕获页面背后的真实数据接口（XHR），写一个带登录态的刷新脚本，让台账直接吃网页端实时数据。</li>
+<h2>为什么值得做（可靠性收益）</h2>
+<p>上一轮已披露的最大短板是「非 CLI 消耗盲区」：WorkBuddy 里直连星辰模型的对话、其他程序用同一 key 的调用，全部绕过本地流水 → 动态剩余偏高。<b>控制台是账号级统计，WorkBuddy 直连调用也在内</b>——接入网页端后，这个盲区被消除，快照不再依赖 OCR 与人工确认，误差源从三个降到「平台统计延迟」一个。</p>
+<h2>实施步骤</h2>
+<h3>1. 安装 Playwright MCP（执行阶段做）</h3>
+<p><code>~/.workbuddy/mcp.json</code> 加 Playwright 条目（command: npx, args: [&quot;@playwright/mcp@latest&quot;]），用户在连接器管理页点「信任」启用。</p>
+<h3>2. 用户登录一次（唯一需要用户动手的步骤）</h3>
+<p>Playwright 打开 <code>console.teleai.com.cn</code>，用户扫码/账密登录，我捕获登录态（storageState 存到 <code>~/.workbuddy/teleai-quota/state/auth.json</code>）。登录态有效期通常数天到数周，过期时自动化会提示重新登录。</p>
+<h3>3. 捕获真实数据接口</h3>
+<p>登录后打开「开通管理 / 订单列表」页，用 Playwright 监听网络请求，找到返回资源包余量 JSON 的 XHR（路径与字段名以实际抓包为准，写进 quota.py 的 FETCH 配置）。同时抓「用量统计」页接口（若存在），用于交叉验证。</p>
+<h3>4. quota.py 新增 <code>refresh</code> 子命令</h3>
+<li>用捕获到的接口 + 登录态请求控制台，解析出（model / pack / remaining / total / expiry）</li>
+<li><b>覆盖写入 quota.json</b>（网页端数据是事实源，比 OCR 快照权威；覆盖而非追加，按 model+pack 匹配）</li>
+<li>打印本次刷新抓取的记录数与抓取时间；请求失败（登录态过期/接口变更）时报错并提示重新登录，<b>不回退旧数据</b>（旧数据可能是过期的，避免用脏数据继续算）</li>
+<h3>5. 自动化任务改造（id 29c6d0c1-eaff-44dc-b993-18a5292dc9a4）</h3>
+<p>每日 09:00 流程改为：<code>refresh</code>（先刷新快照）→ <code>check</code>（算动态剩余）→ 报告。refresh 失败时降级为用旧快照 check，并在报告里标注「快照已 N 天未刷新，数字可能偏高」。</p>
+<p>「快照超 7 天未刷新提醒刷新」的兜底逻辑保留，但触发条件改为「refresh 连续失败」。</p>
+<h3>6. SKILL.md 更新</h3>
+<li>新增 refresh 用法与登录态维护说明</li>
+<li>OCR 通道降级为 fallback（登录态失效且用户懒得重登时用）</li>
+<li>明确数据源优先级：网页端实时 &gt; OCR 截图 &gt; 手工录入</li>
+<h2>验证</h2>
+<p>1. refresh 实跑：抓取记录数 = 5（与今天截图一致），数字与截图吻合（免费包 99.9998/100、活动包 1000/1000）</p>
+<p>2. check 输出：动态剩余基于刷新后的快照</p>
+<p>3. 断网/登录态过期场景：refresh 报错且 quota.json 不被污染</p>
+<p>4. 单元测试：refresh 的解析函数纯函数化（给定 JSON → 给定记录列表），追加 3 项断言</p>
+<h2>风险与兜底</h2>
+<li>平台接口变更（重构前端）→ refresh 抓取失败，降级 OCR/手工通道，自动化照常运行</li>
+<li>登录态过期 → 自动化提示用户重登一次</li>
+<li>Playwright MCP 未启用 → 退回现有 OCR 方案，功能不缺失只是精度降一档</li>
+<h2>需要用户配合</h2>
+<p>仅一步：Playwright 打开控制台时完成登录（实名账号只能本人操作）。其余全部由我执行。</p></div></body></html>
