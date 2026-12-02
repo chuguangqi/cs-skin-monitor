@@ -65,24 +65,49 @@ class TestFetchPriceHistory(unittest.TestCase):
         sess.get = mock.Mock(return_value=resp)
         return sess
 
-    def _payload(self, points):
-        return {"code": "OK", "data": {"currency": "人民币", "days": 365, "lines": [
+    def _payload(self, points, buy=None, cnt=None):
+        lines = [
             {"key": "buy_point", "name": "购买价格", "points": []},
             {"key": "sell_min_price_history", "name": "在售最低",
              "points": points},
-        ]}}
+        ]
+        if buy is not None:
+            lines.append({"key": "buy_max_price_history", "name": "求购最高",
+                         "points": buy})
+        if cnt is not None:
+            lines.append({"key": "sell_num_history", "name": "在售数量",
+                         "points": cnt})
+        return {"code": "OK", "data": {"currency": "人民币", "days": 365,
+                                       "lines": lines}}
 
     def test_ok_path(self):
         pts = [[ms("2026-06-01T00:00:00+00:00"), 5.5],
                [ms("2026-06-02T00:00:00+00:00"), 5.7]]
         out = fetch_price_history(self._fake_session(self._payload(pts)), "34402")
-        self.assertEqual(len(out), 2)
+        # 返回三条线（sell_min 主线索引，buy_max/sell_cnt 缺失时为空）
+        self.assertEqual(len(out["sell_min"]), 2)
+        self.assertEqual(out["buy_max"], [])
+        self.assertEqual(out["sell_cnt"], [])
         sess = self._fake_session(self._payload(pts))
         fetch_price_history(sess, "34402")
         # 必须带上 days/currency/game 参数（端点契约）
         _, kw = sess.get.call_args
         self.assertEqual(kw["params"]["days"], 365)
         self.assertEqual(kw["params"]["currency"], "CNY")
+
+    def test_buy_max_and_cnt_lines_parsed(self):
+        pts = [[ms("2026-06-01T00:00:00+00:00"), 5.5],
+               [ms("2026-06-02T00:00:00+00:00"), 5.7]]
+        buy = [[ms("2026-06-01T00:00:00+00:00"), 5.2],
+               [ms("2026-06-02T00:00:00+00:00"), 5.4]]
+        cnt = [[ms("2026-06-01T00:00:00+00:00"), 500],
+               [ms("2026-06-02T00:00:00+00:00"), 520]]
+        out = fetch_price_history(self._fake_session(
+            self._payload(pts, buy=buy, cnt=cnt)), "34402")
+        self.assertEqual(len(out["buy_max"]), 2)
+        self.assertEqual(out["buy_max"][0][1], 5.2)
+        self.assertEqual(len(out["sell_cnt"]), 2)
+        self.assertEqual(out["sell_cnt"][1][1], 520)
 
     def test_login_required_raises(self):
         sess = self._fake_session({"code": "Login Required", "data": None})
