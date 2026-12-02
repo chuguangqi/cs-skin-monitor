@@ -76,6 +76,9 @@ UU_SIGN_SCHEME = (os.getenv("UU_SIGN_SCHEME") or "md5").lower()   # md5 | rsa
 UU_MARKET_PATH = (os.getenv("UU_MARKET_PATH") or "").strip()      # 必须按文档显式配置
 
 # C5GAME 开放平台（app-key 单凭据，无签名；需账号有生效的 API 套餐）
+
+# 手动报价文件（任意平台看到的价贴进来，当一个数据源）
+MANUAL_QUOTES_PATH = Path(os.getenv("MANUAL_QUOTES_PATH") or DATA_DIR / "manual_quotes.json")
 C5_APP_KEY = (os.getenv("C5_APP_KEY") or "").strip()
 # 部分接口限 1 次/300 秒，所以默认按 300s 排；周度校准只采 5 个标的
 UU_INTERVAL = float(os.getenv("UU_INTERVAL", "300"))
