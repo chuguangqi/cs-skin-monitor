@@ -466,6 +466,18 @@ def cmd_selftest(args):
             (first, round(last_price / 0.87, 2), now.isoformat(),
              (now + timedelta(hours=12)).isoformat()),
         )
+        # 造一个浮盈约 +25% 的持仓（冷却已过），验证止盈规则
+        if len(rows) > 1:
+            second = rows[1]["id"]
+            last2 = conn.execute(
+                "SELECT sell_min FROM price_snapshots WHERE item_id=? ORDER BY ts DESC LIMIT 1",
+                (second,)).fetchone()["sell_min"]
+            conn.execute(
+                "INSERT OR REPLACE INTO positions (item_id, buy_price, qty, buy_date, trade_lock_until) "
+                "VALUES (?, ?, 1, ?, ?)",
+                (second, round(last2 / 1.25, 2), now.isoformat(),
+                 (now - timedelta(hours=1)).isoformat()),
+            )
 
     with store.connect() as conn:
         n = conn.execute("SELECT COUNT(*) c FROM price_snapshots").fetchone()["c"]
@@ -516,7 +528,8 @@ def cmd_selftest(args):
     mobile_bad = [k for k, v in mobile.items() if not v]
 
     expect = {"drop_24h", "squeeze", "zscore", "position_stop", "lock_expiring",
-              "arb_spread", "big_move_up", "big_move_down", "supply_shrink"}
+              "arb_spread", "big_move_up", "big_move_down", "supply_shrink",
+              "position_profit_take", "low_point_buy"}
     missing = expect - fired
     print(f"[assert] 信号 {sig_n} 条，命中规则: {sorted(fired)}")
     print(f"[assert] 看板生成: {'OK' if has_html else 'FAIL'}")
