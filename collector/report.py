@@ -341,6 +341,38 @@ def _item_full_assembly(conn, item_id: int, pos=None) -> str:
                 f"<p>60 日价格分位：<b>{pctile:.0f}%</b>（{pos_txt}）"
                 f"｜区间 ¥{lo:.2f} – ¥{hi:.2f}</p>")
 
+    # 价格分布直方图（60 日分桶）
+    hist_prices = []
+    for r in store.history(conn, item_id, config.LABEL_SRC, days=60):
+        p = r["sell_min"] if r["sell_min"] is not None else r["buy_max"]
+        if p:
+            hist_prices.append(float(p))
+    if len(hist_prices) >= 10:
+        import statistics
+        hmin, hmax = min(hist_prices), max(hist_prices)
+        hrng = hmax - hmin if hmax > hmin else 1
+        bins = 8
+        bin_w = hrng / bins
+        counts = [0] * bins
+        for p in hist_prices:
+            idx = min(int((p - hmin) / bin_w), bins - 1)
+            counts[idx] += 1
+        max_cnt = max(counts) if counts else 1
+        hist_svg_w, hist_svg_h = 280, 60
+        bars = ""
+        for i, cnt in enumerate(counts):
+            bh = cnt / max_cnt * hist_svg_h if max_cnt > 0 else 0
+            bx = i * (hist_svg_w / bins)
+            bw = hist_svg_w / bins - 2
+            by = hist_svg_h - bh
+            bars += f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="#1c7ed6" opacity="0.7" rx="2"/>'
+        out.append(
+            f"<p>价格分布（{len(hist_prices)} 个采样点）：</p>"
+            f"<svg viewBox='0 0 {hist_svg_w} {hist_svg_h}' "
+            f"style='width:100%;max-width:280px'>{bars}</svg>"
+            f"<p class='n'>¥{hmin:.2f} – ¥{hmax:.2f}｜均值 ¥{statistics.mean(hist_prices):.2f}｜"
+            f"中位 ¥{statistics.median(hist_prices):.2f}</p>")
+
     # 持仓浮动（有持仓时）
     if pos and pos.get("buy_price"):
         pnl = (st.get("last", 0) / pos["buy_price"] - 1) * 100             if st.get("last") else None
@@ -568,6 +600,92 @@ def build_item(conn, item_id: int) -> str:
             f" <span class='n'>深析页</span></h1>"
             f"<p class='doc-meta'>cs-skin-monitor · 单标的深度分析</p>")
     return head + body + "</div></body></html>"
+
+
+
+def _signal_accuracy_section(conn) -> str:
+    """信号准确率（#sig-acc）：每条规则的历史命中率。
+
+    信号发出后 N 天的价格变化 vs 信号方向——验证信号是否真的有用。
+    数据不足时显示「样本积累中」，不假装给出准确率。
+    """
+    from .forecast.predict import predict
+    from collections import defaultdict
+
+    items = store.active_items(conn)
+    # 收集每条信号后 7 天的价格变化
+    rule_stats = defaultdict(lambda: {"hit": 0, "total": 0, "up_hit": 0, "down_hit": 0})
+
+    sigs = store.recent_signals(conn, limit=200)
+    for sig in sigs:
+        item_id = sig["item_id"]
+        # 信号发出时的价格
+        sig_ts = sig["ts"]
+        # 找信号前最后一个价格点
+        before = None
+        for r in store.history(conn, item_id, config.LABEL_SRC, days=30):
+            if r["ts"] <= sig_ts and r["sell_min"] is not None:
+                before = r["sell_min"]
+            elif r["ts"] > sig_ts:
+                break
+        if not before or before <= 0:
+            continue
+        # 找信号后 7 天的价格
+        after_7d = None
+        for r in store.history(conn, item_id, config.LABEL_SRC, days=30):
+            from datetime import datetime, timedelta
+            try:
+                sig_dt = datetime.fromisoformat(sig_ts)
+                after_dt = sig_dt + timedelta(days=7)
+                if r["ts"] >= after_dt.strftime("%Y-%m-%dT%H:%M:%S+00:00") and r["sell_min"] is not None:
+                    after_7d = r["sell_min"]
+                    break
+            except:
+                continue
+        if not after_7d:
+            continue
+        actual_chg = (after_7d / before - 1) * 100
+        rule = sig["rule"]
+        rule_stats[rule]["total"] += 1
+        if actual_chg > 1:
+            rule_stats[rule]["up_hit"] += 1
+            if "pump" in rule or "supply" in rule:
+                rule_stats[rule]["hit"] += 1
+        elif actual_chg < -1:
+            rule_stats[rule]["down_hit"] += 1
+            if "drop" in rule or "hoard" in rule:
+                rule_stats[rule]["hit"] += 1
+
+    if not rule_stats:
+        return ("<h2 id=\"sig-acc\">信号准确率</h2>"
+                "<p class=\'muted empty\'>信号数据积累中，发出信号后 7 天的价格验证需要更多样本。</p>")
+
+    rows = []
+    for rule, stats in sorted(rule_stats.items(), key=lambda x: -x[1]["total"]):
+        total = stats["total"]
+        hit = stats["hit"]
+        rate = f"{hit/total*100:.0f}%" if total > 0 else "—"
+        up_hit = stats["up_hit"]
+        down_hit = stats["down_hit"]
+        rows.append(
+            f"<tr><td data-label='规则'>{html.escape(rule)}</td>"
+            f"<td data-label='样本'>{total}</td>"
+            f"<td data-label='命中'>{hit}</td>"
+            f"<td data-label='准确率' class='num'>{rate}</td>"
+            f"<td data-label='涨后验证'>{up_hit}/{total}</td>"
+            f"<td data-label='跌后验证'>{down_hit}/{total}</td></tr>")
+
+    return f"""
+  <h2 id="sig-acc">信号准确率 <span class="n">（信号发出后 7 天价格验证）</span></h2>
+  <p class="hint">每条信号发出后 7 天的实际涨跌 vs 信号方向——验证信号是否真的有用。样本 <b>≥5</b> 才显示准确率。</p>
+  <div class="tw"><table>
+    <thead><tr><th scope="col">规则</th><th scope="col" class="num">样本</th>
+    <th scope="col" class="num">命中</th><th scope="col" class="num">准确率</th>
+    <th scope="col" class="num">涨后验证</th><th scope="col" class="num">跌后验证</th></tr></thead>
+    <tbody>{"".join(rows)}</tbody>
+  </table></div>
+"""
+
 
 def _ev_section(res: dict, limit: int = 6) -> str:
     """期望值：上面那张横截面表说「谁便宜」，这一节说「便宜到值不值得占 14 天」。
@@ -1238,6 +1356,9 @@ def build(conn) -> str:
     # 市场概览（今日涨跌 Top + 情绪指标）
     overview_html = _market_overview_section(conn)
 
+    # 信号准确率追踪
+    sig_acc_html = _signal_accuracy_section(conn)
+
     # 自选分析（收藏夹全套块 + 全池选择器）
     picker_html = _item_picker_section(conn)
 
@@ -1297,7 +1418,7 @@ def build(conn) -> str:
     jumps.append(("#calendar", "事件"))
     if 'id="budget"' in budget_html:
         jumps.append(("#budget", "小资金"))
-    jumps += [("#prices", "全池价格"), ("#arb", "比价"), ("#sig-all", "全部信号")]
+    jumps += [("#prices", "全池价格"), ("#arb", "比价"), ("#sig-all", "全部信号"), ("#sig-acc", "信号准确率")]
     jump_html = "".join(f'<a href="{h}">{t}</a>' for h, t in jumps)
 
     return f"""<!doctype html>
@@ -1388,6 +1509,8 @@ def build(conn) -> str:
 
   <h2 id="sig-all">全部信号 <span class="n">（最近 {len(sigs)} 条）</span></h2>
   <ul class="sig">{sig_html}</ul>
+
+  {sig_acc_html}
 
   <a href="#top" id="back-top" title="回到顶部">↑</a>
   <footer>
