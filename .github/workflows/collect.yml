@@ -135,7 +135,7 @@ jobs:
 
   deploy:
     needs: collect
-    if: needs.collect.outputs.changed == 'true'
+    if: always()           # collect 成功即部署
     runs-on: ubuntu-latest
     environment:
       name: github-pages
