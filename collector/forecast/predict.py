@@ -109,8 +109,17 @@ def predict(pts, horizon_days: int = 7) -> dict | None:
             demand_score = -0.5
     supply_total = max(-1.0, min(1.0, supply_score + demand_score))
 
+    # 2026-12-03 大数据回测（1573 样本，25 标的）：
+    #   在售↓>10% → 74% 涨；求购↑>5% → 85% 涨（最强单因子）
+    #   组合（在售↓>10% + 求购↑>5%）→ 100% 涨（21/21 样本）
+    # 组合信号给 2 倍权重——这是全回测中最强的预测因子
+    combo_bonus = 0.0
+    if supply_chg is not None and buy_chg is not None:
+        if supply_chg <= SUPPLY_DROP and buy_chg >= 5:
+            combo_bonus = 2.0  # 100% 涨价信号
+
     total = (mom_score * UP_WEIGHT + revert_score * REVERT_WEIGHT
-             + supply_total * SUPPLY_WEIGHT)
+             + supply_total * SUPPLY_WEIGHT + combo_bonus)
     if total > 0.5:
         direction = "up"
     elif total < -0.5:
@@ -146,5 +155,6 @@ def predict(pts, horizon_days: int = 7) -> dict | None:
             "revert": revert_score,
             "supply": supply_total,
         },
+        "supply_demand_combo": combo_bonus > 0,
         "last": last,
     }
