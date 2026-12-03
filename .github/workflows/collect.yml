@@ -128,7 +128,7 @@ jobs:
           fi
 
       - name: 上传 Pages 产物
-        if: steps.commit.outputs.changed == 'true'
+        if: always()           # 采集失败时也上传（用已推送数据）
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
