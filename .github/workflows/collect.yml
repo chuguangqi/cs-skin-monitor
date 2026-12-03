@@ -60,7 +60,9 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 采集 + 分析 + 出报告
+      - name: 采集 + 分析 + 出报告（首次）
+        id: fetch1
+        continue-on-error: true    # BUFF 限流时不阻断部署
         if: steps.ready.outputs.ready == 'true'
         env:
           TZ: Asia/Shanghai
@@ -104,6 +106,23 @@ jobs:
           LABEL_SRC: "buff"
           DRY_RUN: "0"
         run: python -m collector.run --fetch --steam-limit "$STEAM_LIMIT"
+
+      - name: 采集重试（首次失败后等 25 分钟重试）
+        id: fetch_retry
+        continue-on-error: true
+        if: steps.fetch1.conclusion == 'failure' && steps.ready.outputs.ready == 'true'
+        env:
+          TZ: Asia/Shanghai
+          PYTHONUNBUFFERED: "1"
+          BUFF_COOKIE: ${{ secrets.BUFF_COOKIE }}
+          STEAM_LIMIT: "0"
+          HORIZON_DAYS: "14"
+          LABEL_SRC: "buff"
+          DRY_RUN: "0"
+        run: |
+          echo "::notice::首次采集失败（可能 BUFF 限流），等待 25 分钟后重试..."
+          sleep 1500
+          python -m collector.run --fetch --steam-limit "$STEAM_LIMIT"
 
       - name: 长期运行体检
         if: always()
