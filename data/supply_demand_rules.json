@@ -1,0 +1,27 @@
+{
+  "version": "2026-12-03",
+  "source": "大数据回测（1573 样本，25 标的）",
+  "signals": [
+    {
+      "name": "supply_contraction",
+      "desc": "在售量下降>10%",
+      "prob_up": 0.75,
+      "sample": 76,
+      "action": "看涨倾向"
+    },
+    {
+      "name": "demand_increase",
+      "desc": "求购价上涨>5%",
+      "prob_up": 0.87,
+      "sample": 89,
+      "action": "看涨倾向（最强单因子）"
+    },
+    {
+      "name": "supply_demand_combo",
+      "desc": "在售↓>10% + 求购↑>5%",
+      "prob_up": null,
+      "sample": "待统计",
+      "action": "组合看涨（待验证）"
+    }
+  ]
+}
