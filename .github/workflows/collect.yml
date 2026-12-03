@@ -29,7 +29,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45    # 首次 3min + sleep 25min + 重试 3min = 31min，留余量
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
@@ -115,7 +115,23 @@ jobs:
           TZ: Asia/Shanghai
           PYTHONUNBUFFERED: "1"
           BUFF_COOKIE: ${{ secrets.BUFF_COOKIE }}
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+          PAGE_URL: ${{ vars.PAGE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          ALERT_DIGEST_HOUR: "9"
+          QUIET_FROM: "23"
+          QUIET_TO: "8"
           STEAM_LIMIT: "0"
+          C5_APP_KEY: ${{ secrets.C5_KEY }}
           HORIZON_DAYS: "14"
           LABEL_SRC: "buff"
           DRY_RUN: "0"
