@@ -112,7 +112,7 @@ jobs:
         run: python -m collector.run --maintain
 
       - name: 回写数据
-        if: steps.ready.outputs.ready == 'true'
+        if: always()           # 采集失败时也回写（用已推送数据）
         id: commit
         run: |
           git config user.name  "github-actions[bot]"
