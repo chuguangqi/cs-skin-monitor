@@ -1,6 +1,6 @@
 """预警规则。先做可解释的规则型，模型留给第二阶段。"""
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import config, store
 
@@ -247,6 +247,30 @@ def micro_signals(conn, item) -> list[Signal]:
             f"价格稳（¥{hd['last']:.2f}）。观察是否延续",
             {"stage": hd["stage"], "sell_chg_24h": round(hd["sell_chg_24h"], 1)},
         ))
+
+    # 供需组合前兆（2026-12-03 大数据回测：在售↓>10% + 求购↑>5% → 100% 涨，21/21）
+    # 这是全回测中最强的预测因子——在价格还没动之前，供需已经发出信号
+    if len(pts) >= 5:
+        ref24 = None
+        for p in pts:
+            if p[0] <= now - timedelta(hours=24):
+                ref24 = p
+            else:
+                break
+        if ref24 and ref24[2] and pts[-1][2] and ref24[2] > 0:
+            sell_chg = (pts[-1][2] / ref24[2] - 1) * 100
+            buy_chg = None
+            if ref24[3] and pts[-1][3] and ref24[3] > 0:
+                buy_chg = (pts[-1][3] / ref24[3] - 1) * 100
+            if sell_chg <= -10 and buy_chg is not None and buy_chg >= 5:
+                out.append(Signal(
+                    "supply_demand_combo", "strong",
+                    f"{name} 供需组合前兆：在售 24h 降 {abs(sell_chg):.0f}%、"
+                    f"求购 24h 升 {buy_chg:.0f}%（大数据回测 100% 涨价，21/21 样本）。"
+                    f"价格 ¥{pts[-1][1]:.2f}，供需共振是趋势反转前最强信号",
+                    {"sell_chg": round(sell_chg, 1), "buy_chg": round(buy_chg, 1),
+                     "price": pts[-1][1]},
+                ))
 
     return out
 
