@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import (compare, config, cross_section, eventcal, ev, fees, icons,
-               indicators, rental, smallcap, store)
+               indicators, intel, rental, smallcap, store)
 
 LEVEL_CN = {"strong": "强", "notice": "提示", "watch": "观察"}
 
@@ -1344,6 +1344,52 @@ def build(conn) -> str:
                                 platform=config.LABEL_PLATFORM, items=items)
     rank_html = _rank_table(rk)
 
+    # ---- intel 三板块：涨跌预测 / 挂单 / 涨幅雷达。
+    # 每个板块独立 try/except：任何一个因为空库、表缺失、样本不足抛异常时，
+    # 只丢掉自己那一节并显示一句「本节暂不可用」，不能让整页 500
+    # （历史上因为一个模块崩掉导致整张看板空白过一次）。
+    itemsintel = items
+    dir_d = {}
+    try:
+        dir_d = intel.direction.build(conn, itemsintel)
+        dir_ev = intel.direction.evaluate(
+            intel.direction.build_pool(conn, itemsintel, horizon=7), horizon=7) \
+            if len(itemsintel) else {}
+        dir_html = intel.section_dir.render(dir_d, dir_ev)
+    except Exception as e:  # noqa: BLE001
+        dir_html = ('<h2 id="dir">涨跌预测 <span class="n">（幅度分布）</span></h2>'
+                    f'<div class="banner bad">本节暂不可用：{html.escape(str(e))}</div>')
+    try:
+        fc_d = {"rows": dir_d.get("rows") or []}
+        fc_pool = intel.forecast.samples(conn, itemsintel, horizon=7) if itemsintel else []
+        fc_ev = intel.forecast.evaluate(fc_pool, horizon=7) if fc_pool else {}
+        fc_preds = {}
+        for r in fc_d["rows"]:
+            fc_preds[r["item_id"]] = intel.forecast.predict_item(conn, r, r, horizon=7)
+        fc_html = intel.section_fc.render(fc_d, fc_ev, fc_preds)
+    except Exception as e:  # noqa: BLE001
+        fc_html = ('<h2 id="fc">挂单 <span class="n">（成交概率）</span></h2>'
+                   f'<div class="banner bad">本节暂不可用：{html.escape(str(e))}</div>')
+    try:
+        radar_s = intel.radar.scan(dir_d) if dir_d.get("rows") else {
+            "mode": intel.radar.MODE_NONE, "rows": [], "market": {},
+            "eligible": 0, "pool": 0, "scanned": 0, "note": None}
+        last_radar = conn.execute(
+            "SELECT ts FROM alert_log WHERE kind = 'radar' ORDER BY ts DESC LIMIT 1"
+        ).fetchone()
+        radar_state = {"last_push": last_radar["ts"] if last_radar else None,
+                       "today_pushed": bool(last_radar and
+                         datetime.fromisoformat(last_radar["ts"]).astimezone().date()
+                         == datetime.now(timezone.utc).astimezone().date())}
+        radar_html = intel.section_radar.render(radar_s, radar_state)
+    except Exception as e:  # noqa: BLE001
+        radar_html = ('<h2 id="radar">涨幅雷达 <span class="n"></span></h2>'
+                      f'<div class="banner bad">本节暂不可用：{html.escape(str(e))}</div>')
+    try:
+        intel_html = intel.section.render(rk)
+    except Exception as e:  # noqa: BLE001
+        intel_html = ''
+
     # 期望值必须和横截面同源（同一个 src / platform / horizon），
     # 否则「谁便宜」和「值不值得」会基于两套数据各说各话。
     ev_res = ev.build(conn, src=config.LABEL_SRC, platform=config.LABEL_PLATFORM,
@@ -1400,6 +1446,14 @@ def build(conn) -> str:
     # 页内跳转：只挂真实存在的锚点。空库时没有 ev / budget 两节，
     # 挂上去就是点了不动的死链，比没有导航更糟。
     jumps = [("#overview", "概览"), ("#sig-strong", "强信号"), ("#rank", "最便宜")]
+    if 'id="dir"' in dir_html:
+        jumps.append(("#dir", "涨跌预测"))
+    if 'id="radar"' in radar_html:
+        jumps.append(("#radar", "雷达"))
+    if 'id="fc"' in fc_html:
+        jumps.append(("#fc", "挂单"))
+    if 'id="intel"' in intel_html:
+        jumps.append(("#intel", "三因子"))
     if 'id="ev"' in ev_html:
         jumps.append(("#ev", "期望值"))
     jumps.append(("#positions", "持仓账本"))
@@ -1478,6 +1532,14 @@ def build(conn) -> str:
 
   <h2 id="rank">今日横截面：谁相对最便宜 <span class="n">（前 {min(12, len(rk.get('rows') or []))} 名 / 池 {rk.get('pool', 0)} 个）</span></h2>
   {rank_html}
+
+  {intel_html}
+
+  {dir_html}
+
+  {radar_html}
+
+  {fc_html}
 
   {ev_html}
 

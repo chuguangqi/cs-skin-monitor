@@ -146,6 +146,41 @@ jobs:
         # 是「半年后某天 push 突然被拒」——那时已经没有缓冲了。
         run: python -m collector.run --maintain
 
+      - name: 涨幅雷达推送
+        if: always()
+        continue-on-error: true    # 推送失败不能让整轮采集标红，但日志要留全因
+        env:
+          TZ: Asia/Shanghai
+          PYTHONUNBUFFERED: "1"
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+          PAGE_URL: ${{ vars.PAGE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+        run: |
+          python -m collector.run --push-up
+          # 没配渠道时 --push-up 打 warning；配了但失败时上面的 continue-on-error
+          # 兜住，日志里仍留全因。验收看日志里有「已推送 N 只」或明确的跳过原因。
+
+      - name: 看板板块断言
+        if: always()
+        # 三个断言缺了说明模板被改坏：#fc / #radar 必须存在，看板必须有变更。
+        run: |
+          grep -q 'id="fc"' docs/index.html || { echo "::error::#fc 板块缺失"; exit 1; }
+          grep -q 'id="radar"' docs/index.html || { echo "::error::#radar 板块缺失"; exit 1; }
+          if git diff --quiet -- docs/index.html; then
+            echo "::error::看板没有重建（docs/index.html 无变更）"
+            exit 1
+          fi
+          echo "板块断言通过：#fc / #radar 在位，看板已重建"
+
       - name: 回写数据
         if: always()           # 采集失败时也回写（用已推送数据）
         id: commit

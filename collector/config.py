@@ -167,3 +167,52 @@ LOCK_DAYS = int(os.getenv("LOCK_DAYS", "7"))              # 饰品交易冷却�
 # 并算出每件「回本要涨多少、14 天常规波动够不够、一笔钱能买几注」。
 # 0 = 关闭（默认）。这不是筛选偏好，是硬约束：名次再高，买不起也与你无关。
 BUDGET_CNY = float(os.getenv("BUDGET_CNY", "0") or 0)
+
+# ---------------------------------------------------------------- AI 三级链路
+# 自填 key → GITHUB_TOKEN 走 GitHub Models → 无 key 规则降级（自动判定，不手填）
+AI_API_KEY = (os.getenv("AI_API_KEY") or "").strip()
+
+
+def _ai_provider_guess() -> str:
+    """没显式设置 AI_PROVIDER 时按凭据猜：custom | github | none。"""
+    if AI_API_KEY:
+        return "custom"
+    if os.getenv("GITHUB_TOKEN"):
+        return "github"
+    return "none"
+
+
+AI_PROVIDER = os.getenv("AI_PROVIDER", "").strip().lower() or _ai_provider_guess()
+AI_BASE_URL = (os.getenv("AI_BASE_URL") or "").strip()
+AI_MODEL = (os.getenv("AI_MODEL") or "").strip()
+AI_TIMEOUT = float(os.getenv("AI_TIMEOUT", "25"))
+AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1200"))
+AI_DAILY_MAX = int(os.getenv("AI_DAILY_MAX", "8"))      # 每日调用上限，防刷爆额度
+AI_REFRESH_H = float(os.getenv("AI_REFRESH_H", "6"))    # 缓存有效期（小时）
+
+
+def _ai_provider_guess() -> str:
+    """没显式设置 AI_PROVIDER 时按凭据猜：custom | github | none。"""
+    if AI_API_KEY:
+        return "custom"
+    if os.getenv("GITHUB_TOKEN"):
+        return "github"
+    return "none"
+
+
+# ---------------------------------------------------------------- 涨幅雷达
+# 每天 9 点后推一条「相对强势」短名单到手机。
+# 门槛按真实数据定：全池「涨 5% 概率」中位只有 10%，RADAR_MIN_P 设成 35 会
+# 永远选不出标的，等于关掉功能。要调门槛先跑 intel.direction.build 看分布。
+RADAR_TOP_N = int(os.getenv("RADAR_TOP_N", "5"))
+RADAR_MIN_P = float(os.getenv("RADAR_MIN_P", "12"))     # p_up5 达标线（% 概率 ×100）
+RADAR_MIN_MED = float(os.getenv("RADAR_MIN_MED", "0"))  # med_net 达标线（比例）
+RADAR_MAX_SPAN = float(os.getenv("RADAR_MAX_SPAN", "35"))   # 区间过宽的排除（%）
+RADAR_PRICE_MIN = float(os.getenv("RADAR_PRICE_MIN", "1"))
+RADAR_PRICE_MAX = float(os.getenv("RADAR_PRICE_MAX", "50000"))
+RADAR_HOUR = int(os.getenv("RADAR_HOUR", "9"))          # 推送时点（本地时区整点）
+RADAR_COOLDOWN_H = float(os.getenv("RADAR_COOLDOWN_H", "48"))  # 同一名单冷却（小时）
+RADAR_AI = (os.getenv("RADAR_AI", "1")).lower() not in ("0", "false", "no")
+# p_up5 超过这条线（×100）后按上限计分——最高档校准崩了（预测 22.9% 实际 11.5%），
+# 不封顶会让雷达偏向「看起来要大涨」的噪声标的（交接文档 §3.2 短期补丁）
+RADAR_P_CAP = float(os.getenv("RADAR_P_CAP", "15"))

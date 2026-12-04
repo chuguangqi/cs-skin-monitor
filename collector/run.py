@@ -683,6 +683,59 @@ def cmd_selftest(args):
     return rc
 
 
+# ---------------------------------------------------------------- 涨幅雷达
+def cmd_up_preview(_args):
+    """打印雷达消息全文，不发送。调文案先看这里。"""
+    from .intel import direction, radar
+    with store.connect() as conn:
+        items = store.active_items(conn)
+        d = direction.build(conn, items)
+        s = radar.scan(d)
+        title, body = radar.message(s)
+        print(f"[{title}]")
+        print(body)
+        print(f"\n[radar] 候选 {len(s['rows'])} 只 · 模式 {s['mode']} · "
+              f"池 {s['pool']} · 达标 {s['eligible']}")
+    return 0
+
+
+def cmd_push_up(args):
+    """按闸门推送涨幅雷达：9 点后、每天一条、48 小时冷却。"""
+    from .intel import radar
+    with store.connect() as conn:
+        items = store.active_items(conn)
+        r = radar.push(conn, items, force=getattr(args, "up_force", False))
+    print(f"[radar] {r['reason']} · 发送 {r['sent']} 条渠道 · "
+          f"模式 {r['mode'] or '—'} · 候选 {len(r['last_items'])} 只")
+    if not r["sent"] and r["reason"] not in ("今天已推过", "冷却中", "没有候选",
+                                             f"未到 {config.RADAR_HOUR} 点"):
+        print("[radar] ::warning::涨幅雷达没有可用的推送渠道——"
+              "去仓库 Settings → Secrets 配 SERVERCHAN_KEY 等任一条")
+    return 0
+
+
+# ---------------------------------------------------------------- AI 自检
+def cmd_ai_test(_args):
+    """AI 链路自检：打印 provider / model / 延迟。配了 key 才真调一次。"""
+    from .intel import brief
+    prov = brief.provider()
+    print(f"[ai] provider={prov['provider']} model={prov['model'] or '—'}")
+    if not prov["ok"]:
+        print("[ai] 无可用 key，研判与雷达复核走规则文案（source=rule，设计不是故障）")
+        return 0
+    import time
+    t0 = time.time()
+    got = brief.ask_json("只回复 JSON：{\"ok\": true}")
+    dt = time.time() - t0
+    print(f"[ai] 调用耗时 {dt:.1f}s · 结果 {'OK' if got else 'FAIL'}")
+    if not got:
+        print("[ai] ✗ 调用失败：检查 AI_API_KEY / AI_BASE_URL / 网络，"
+              "或 GitHub_TOKEN 是否有效")
+        return 2
+    print("[ai] ✓ 链路通")
+    return 0
+
+
 def cmd_report(_args):
     with store.connect() as conn:
         print(f"[report] {report.write(conn)}")
@@ -1383,6 +1436,14 @@ def main(argv=None):
                    help="只排买得起的标的（配合 --rank），并算回本门槛与一注盈亏")
     p.add_argument("--alert-test", action="store_true",
                    help="给已配置的推送渠道各发一条测试消息")
+    p.add_argument("--push-up", action="store_true",
+                   help="涨幅雷达：按闸门推送（9 点后、每天一条、48h 冷却）")
+    p.add_argument("--up-preview", action="store_true",
+                   help="打印雷达消息全文，不发送")
+    p.add_argument("--up-force", action="store_true",
+                   help="--push-up 用：忽略「今天已推」立即发一次")
+    p.add_argument("--ai-test", action="store_true",
+                   help="AI 链路自检：provider/model/延迟")
     p.add_argument("--top", type=int, default=5, help="--rank 详细展示前 N 个")
     p.add_argument("--sources", default="steam,buff", help="逗号分隔，默认 steam,buff")
     p.add_argument("--limit", type=int, default=0, help="只取前 N 个标的（调试用）")
@@ -1447,6 +1508,12 @@ def main(argv=None):
         return cmd_selftest(args)
     if args.report_only:
         return cmd_report(args)
+    if args.up_preview:
+        return cmd_up_preview(args)
+    if args.push_up:
+        return cmd_push_up(args)
+    if args.ai_test:
+        return cmd_ai_test(args)
     if args.alert_test:
         return cmd_alert_test(args)
     if args.dataset:
