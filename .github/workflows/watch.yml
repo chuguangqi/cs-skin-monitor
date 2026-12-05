@@ -92,5 +92,8 @@ jobs:
             echo "无变化，跳过提交"
           else
             git commit -m "chore(watch): $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+            # collect workflow 每小时也在推 main，直接 push 会偶发 non-fast-forward；
+            # 回写前先 rebase，冲突时以数据为准重试一次。
+            git pull --rebase origin main || git pull --rebase origin main
             git push
           fi
