@@ -171,15 +171,21 @@ jobs:
 
       - name: 看板板块断言
         if: always()
-        # 三个断言缺了说明模板被改坏：#fc / #radar 必须存在，看板必须有变更。
+        # 三个断言缺了说明模板被改坏：#fc / #radar 必须存在。
+        # 「看板有变更」只在采集成功时要求——采集失败（ Actions IP 被 BUFF 限流）
+        # 时看板不变是预期行为，不是模板坏了；此时部署的是仓库里已含板块的版本。
         run: |
           grep -q 'id="fc"' docs/index.html || { echo "::error::#fc 板块缺失"; exit 1; }
           grep -q 'id="radar"' docs/index.html || { echo "::error::#radar 板块缺失"; exit 1; }
-          if git diff --quiet -- docs/index.html; then
-            echo "::error::看板没有重建（docs/index.html 无变更）"
-            exit 1
+          if [ "${{ steps.fetch1.conclusion }}" == "success" ]; then
+            if git diff --quiet -- docs/index.html; then
+              echo "::error::看板没有重建（docs/index.html 无变更）"
+              exit 1
+            fi
+          else
+            echo "::notice::本轮采集失败，跳过「看板有变更」断言（部署仓库内已验证的版本）"
           fi
-          echo "板块断言通过：#fc / #radar 在位，看板已重建"
+          echo "板块断言通过：#fc / #radar 在位"
 
       - name: 回写数据
         if: always()           # 采集失败时也回写（用已推送数据）

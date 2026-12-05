@@ -30,7 +30,9 @@ def render(d: dict, evals: dict | None = None) -> str:
 
     warn = ''
     if d.get("market_note"):
-        warn = f'<div class="banner warn">{html.escape(d["market_note"])}</div>'
+        warn += f'<div class="banner warn">{html.escape(d["market_note"])}</div>'
+    if d.get("regime_note"):
+        warn += f'<div class="banner warn">{html.escape(d["regime_note"])}</div>'
     warn += ('<div class="banner warn">⚠️ 幅度分布不是方向预测：单品「涨还是跌」'
              '已被数据证伪（7 天方向准确率 64.5%，低于永远猜跌的 68.7%）。'
              '区间与中位可用；「涨 5% 概率」只能排序，不能当上涨概率报数。</div>')
@@ -66,7 +68,7 @@ def render(d: dict, evals: dict | None = None) -> str:
     # 成绩单（走前检验）
     score = ""
     if ev.get("n", 0) >= 30:
-        bins = ev.get("bins_drop5") or []
+        bins = [b for b in (ev.get("bins_drop5") or []) if b["n"] >= 30]
         bin_rows = "".join(
             f"<tr><td>{b['lo']}%–{b['hi']}%</td><td class='num'>{b['pred']}%</td>"
             f"<td class='num'>{b['act']}%</td><td class='num'>{b['n']}</td></tr>"

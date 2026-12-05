@@ -40,6 +40,22 @@ class TestSectionDir(unittest.TestCase):
         self.assertIn("悠悠 未接入", h)          # 市场说明条
         self.assertIn("AK-47 | 红线", h)
 
+    def test_regime_note_rendered(self):
+        d = _dir_dict()
+        d["regime_note"] = "近期 30 天普跌行情（跌超 5% 占比 58% vs 全历史 31%）：尾部概率按全历史校准，仅供参考。"
+        h = section_dir.render(d)
+        self.assertIn("普跌行情", h)
+        self.assertIn("仅供参考", h)
+
+    def test_score_table_skips_tiny_bins(self):
+        """n<30 的分桶（如尾部 n=1）没有统计意义，不进成绩单。"""
+        ev = {"n": 400, "cover": 0.8, "hit": 0.6, "ic": 0.03,
+              "bins_drop5": [{"lo": 0, "hi": 16, "pred": 8, "act": 8, "n": 100},
+                            {"lo": 62, "hi": 62, "pred": 62, "act": 100, "n": 1}]}
+        h = section_dir.render(_dir_dict(), ev)
+        self.assertNotIn("62%–62%", h)   # 极小桶不在表里
+        self.assertIn("n=400", h)
+
     def test_empty_shows_unavailable(self):
         h = section_dir.render(_dir_dict(rows=[]))
         self.assertIn('id="dir"', h)

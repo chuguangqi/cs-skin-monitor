@@ -346,6 +346,27 @@ def build(conn, items, horizons=HORIZONS) -> dict:
         market_note = "悠悠 未接入，预测只跑 BUFF 单市场"
     elif market_counts["buff"] == 0:
         market_note = "BUFF 缺数据，预测只跑悠悠单市场"
+
+    # regime 披露：尾部概率按全历史校准，近期行情偏离时明示（普跌行情里
+    # p_drop5 会系统性偏低——45 日 σ 滞后于 regime 切换，这是模型边界不是 bug）
+    try:
+        pool_all_rows = build_pool(conn, items, horizon=7)
+        recent_cut = (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()
+        recent = [r for r in pool_all_rows if r["anchor"] >= recent_cut]
+        full_drop = (sum(1 for r in pool_all_rows if r["ret"] < -0.05) /
+                     len(pool_all_rows)) if pool_all_rows else None
+        rec_drop = (sum(1 for r in recent if r["ret"] < -0.05) /
+                    len(recent)) if recent else None
+        regime_note = None
+        if (full_drop and rec_drop and rec_drop is not None
+                and abs(rec_drop - full_drop) > 0.15):
+            direction_cn = "普跌" if rec_drop > full_drop else "普涨"
+            regime_note = (f"近期 30 天 {direction_cn}行情（跌超 5% 占比 "
+                         f"{rec_drop * 100:.0f}% vs 全历史 {full_drop * 100:.0f}%）："
+                         f"尾部概率按全历史校准，在当前行情里会系统性偏"
+                         f"{'低' if direction_cn == '普跌' else '高'}，仅供参考。")
+    except Exception:  # noqa: BLE001
+        regime_note = None
     med_nets = [r["med_net"] for r in rows]
     pool_med = sorted(med_nets)[len(med_nets) // 2] if med_nets else None
     return {
@@ -354,6 +375,7 @@ def build(conn, items, horizons=HORIZONS) -> dict:
         "market": market_counts,
         "coverage": {"n": len(rows), "items": len(items)},
         "market_note": market_note,
+        "regime_note": regime_note,
         "h_main": horizons[0],
         "today": today.isoformat(),
         "z_n": len(rows),
